@@ -24,13 +24,15 @@ dialog{width:min(94%,520px);border:1px solid var(--line);border-radius:22px;back
 
 .authbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0}.authbox h2{margin:0 0 8px;font-size:18px}.authbox p{color:var(--muted);font-size:13px}.authbox input{width:100%;padding:12px;margin:6px 0 10px;border-radius:11px;border:1px solid var(--line);background:#0c1727;color:var(--text);font:inherit}.authbox button,.logout{padding:11px 14px;border:0;border-radius:11px;background:var(--green);color:#07151a;font-weight:700}.authstatus{font-size:13px;color:var(--muted);margin-top:10px}.topright{display:flex;align-items:center;gap:8px}.logout{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-size:12px}.hidden{display:none!important}
 @media(max-width:480px){.item{gap:7px;padding:10px}.dot{flex-basis:28px;width:28px;height:28px;font-size:14px}.details b,.right b{font-size:13px}.details small,.right small{font-size:11px}.delete{padding:3px}.top{gap:8px}.topright{min-width:0}.month{min-width:0;max-width:100%}}
+
+#pinGate{position:fixed;inset:0;z-index:9999;background:#0b1520;overflow:auto;padding:24px;display:grid;place-items:center}#pinGate .authbox{width:min(100%,340px);text-align:center}#pinGate input{text-align:center}#pinGate button{margin:5px;cursor:pointer}#pinGate .link{background:transparent;color:#91bfff}#pinMsg{min-height:42px;color:#ff929b}#pinChange{margin:12px 0}
 </style>
 </head>
 <body>
 <div class="app">
  <header class="top"><div><div class="brand">Kişisel Finans</div><div class="sub">Gelirini, giderini ve bakiyeni takip et</div></div><div class="topright"><input class="month" id="monthPick" type="month" aria-label="Ay seç"><button class="logout hidden" id="logoutBtn">Çıkış</button></div></header>
  <section class="authbox" id="authBox"><h2>Hesabına giriş yap</h2><p>Bu uygulama kişisel kullanım içindir. Yeni üyelik oluşturma kapalıdır.</p><form id="loginForm"><label class="muted" for="email">E-posta</label><input id="email" type="email" autocomplete="username" required placeholder="E-posta adresin"><label class="muted" for="password">Şifre</label><input id="password" type="password" autocomplete="current-password" required placeholder="Şifren"><button type="submit">Giriş yap</button></form><div class="authstatus" id="authStatus"></div></section>
- <div id="appContent" class="hidden">
+ <div id="appContent" class="hidden"><button class="logout" id="pinChange">PIN değiştir</button>
  <section class="balance">
   <div class="eyebrow">SEÇİLİ AY · KALAN</div><div class="amount" id="balance">₺0,00</div>
   <div class="stats"><div class="stat"><span>Toplam gelir</span><strong class="positive" id="income">₺0,00</strong></div><div class="stat"><span>Toplam gider</span><strong class="negative" id="expense">₺0,00</strong></div></div>
@@ -56,6 +58,7 @@ dialog{width:min(94%,520px);border:1px solid var(--line);border-radius:22px;back
   <div class="formbuttons"><button type="button" class="cancel" id="cancel">Vazgeç</button><button class="save" type="submit">Kaydet</button></div>
  </form>
 </dialog>
+<section id="pinGate" class="hidden"><div class="authbox"><h2>Kişisel Finans</h2><p id="pinTitle"></p><form id="pinForm"><input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="4 haneli PIN" required><input id="pinAgain" class="hidden" type="password" inputmode="numeric" maxlength="4" placeholder="PIN tekrar"><button id="pinSubmit">Devam et</button></form><form id="pinReset" class="hidden"><p>Hesabını doğrula</p><input id="resetEmail" type="email" readonly><input id="resetPassword" type="password" autocomplete="current-password" required placeholder="Hesap şifren"><button>Hesabımı doğrula</button></form><div id="pinMsg" role="status"></div><button class="link" id="pinForgot">PIN kodumu unuttum</button><button class="link hidden" id="pinBack">Geri dön</button></div></section>
 <script>
 const SUPABASE_URL='https://iglrytrfnosksrqmswoi.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_JExNuDNd_6HO6S1q7YyfZQ_bFuZ8iQG';
@@ -68,7 +71,21 @@ const today=()=>new Date().toISOString().slice(0,10);
 const monthNow=()=>today().slice(0,7);
 function status(message,isError=false){$('authStatus').textContent=message;$('authStatus').style.color=isError?'var(--red)':'var(--muted)'}
 function selected(){return $('monthPick').value||monthNow()}
-function showApp(user){currentUser=user;$('authBox').classList.toggle('hidden',!!user);$('appContent').classList.toggle('hidden',!user);$('bottomBar').classList.toggle('hidden',!user);$('logoutBtn').classList.toggle('hidden',!user);if(user)loadCloud()}
+let pinMode='unlock', pinBusy=false, pinEpoch=0;
+const key=()=> 'kf-pin-v1:'+currentUser.id;
+function readPin(){return JSON.parse(localStorage.getItem(key())||'null')}
+function writePin(v){localStorage.setItem(key(),JSON.stringify(v))}
+async function digest(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:210000,hash:'SHA-256'},k,256);return Array.from(new Uint8Array(bits),x=>x.toString(16).padStart(2,'0')).join('')}
+function hideFinance(){for(const id of ['appContent','bottomBar','logoutBtn'])$(id).classList.add('hidden');if($('entryDialog').open)$('entryDialog').close();}
+function lock(mode){if(!currentUser)return;pinEpoch++;hideFinance();pinMode=mode||(readPin()?'unlock':'setup');$('pinGate').classList.remove('hidden');$('pinForm').classList.toggle('hidden',pinMode==='reset');$('pinReset').classList.toggle('hidden',pinMode!=='reset');$('pinAgain').classList.toggle('hidden',pinMode!=='setup');$('pinAgain').required=pinMode==='setup';$('pinForgot').classList.toggle('hidden',pinMode!=='unlock');$('pinBack').classList.toggle('hidden',pinMode!=='reset');$('pinTitle').textContent=pinMode==='setup'?'Yeni 4 haneli PIN belirle':pinMode==='reset'?'PIN sıfırlama':'4 haneli PIN kodunu gir';$('pinInput').value=$('pinAgain').value=$('resetPassword').value='';$('resetEmail').value=currentUser.email||'';$('pinMsg').textContent='';tickPin()}
+function tickPin(){if(!currentUser||$('pinGate').classList.contains('hidden'))return;const p=readPin();const left=Math.max(0,Math.ceil(((p?.until||0)-Date.now())/1000));$('pinSubmit').disabled=pinBusy||(pinMode==='unlock'&&left>0);$('pinInput').disabled=pinMode==='unlock'&&left>0;if(pinMode==='unlock'&&left>0)$('pinMsg').textContent='5 hatalı giriş. '+left+' saniye bekle.';else if(pinMode==='unlock'&&p?.until){p.until=0;p.fail=0;writePin(p);$('pinMsg').textContent='Tekrar deneyebilirsin.'}}
+setInterval(tickPin,250);
+function unlock(){ $('pinGate').classList.add('hidden');for(const id of ['appContent','bottomBar','logoutBtn'])$(id).classList.remove('hidden');loadCloud() }
+$('pinForm').onsubmit=async e=>{e.preventDefault();if(pinBusy||!currentUser)return;const epoch=pinEpoch;const pin=$('pinInput').value;let p=readPin();if(!/^\d{4}$/.test(pin))return;if(pinMode==='unlock'&&p?.until>Date.now())return;pinBusy=true;tickPin();try{if(pinMode==='setup'){if(pin!==$('pinAgain').value){$('pinMsg').textContent='PIN kodları eşleşmiyor.';return}const salt=crypto.randomUUID();const hash=await digest(pin,salt);if(epoch!==pinEpoch)return;writePin({salt,hash,fail:0,until:0});unlock()}else{const hash=await digest(pin,p.salt);if(epoch!==pinEpoch)return;if(hash===p.hash){p.fail=0;p.until=0;writePin(p);unlock()}else{p.fail=(p.fail||0)+1;if(p.fail>=5)p.until=Date.now()+90000;writePin(p);$('pinMsg').textContent='Yanlış PIN. Kalan hak: '+Math.max(0,5-p.fail);$('pinInput').value=''}}}catch(e){$('pinMsg').textContent='PIN işlemi başarısız.'}finally{pinBusy=false;tickPin()}};
+$('pinForgot').onclick=()=>lock('reset');$('pinChange').onclick=()=>lock('reset');$('pinBack').onclick=()=>lock();
+$('pinReset').onsubmit=async e=>{e.preventDefault();if(pinBusy)return;pinBusy=true;const epoch=pinEpoch;const uid=currentUser.id;try{const {data,error}=await db.auth.signInWithPassword({email:currentUser.email,password:$('resetPassword').value});$('resetPassword').value='';if(epoch!==pinEpoch)return;if(error||data.user?.id!==uid){$('pinMsg').textContent='Hesap doğrulanamadı.';return}lock('setup')}catch(e){$('pinMsg').textContent='Bağlantı hatası.'}finally{pinBusy=false;tickPin()}};
+function showApp(user){if(user&&currentUser?.id===user.id)return;currentUser=user;hideFinance();$('authBox').classList.toggle('hidden',!!user);if(user){$('password').value='';lock()}else{$('pinGate').classList.add('hidden');records=[];pinEpoch++}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentUser)lock()});window.addEventListener('pagehide',()=>{if(currentUser)lock()});window.addEventListener('pageshow',e=>{if(e.persisted&&currentUser)lock()});
 async function loadCloud(){
  $('transactions').innerHTML='<div class="empty">Veriler yükleniyor…</div>';
  const {data,error}=await db.from('islemler').select('*').order('date',{ascending:false}).order('created',{ascending:false});
