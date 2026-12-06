@@ -1,0 +1,10 @@
+{
+  "name": "Kişisel Finans",
+  "short_name": "Finans",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "Kişisel gelir ve gider takibi"
+}
