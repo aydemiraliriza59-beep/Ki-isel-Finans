@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#101827">
 <title>Kişisel Finans</title>
 <link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#0b1220;--panel:#131e30;--panel2:#1a2940;--text:#eef4ff;--muted:#9aabc2;--line:#293950;--green:#36c98f;--red:#ff737d;--blue:#8db7ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -20,11 +21,15 @@
 dialog{width:min(94%,520px);border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--text);padding:20px;max-height:90vh;overflow:auto}dialog::backdrop{background:#000a}dialog h2{margin:0 0 15px}.field{margin:12px 0}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}.field input,.field select,.field textarea{width:100%;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0c1727;color:var(--text);font:inherit}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formbuttons{display:flex;gap:9px;margin-top:18px}.formbuttons button{flex:1;padding:12px;border:0;border-radius:12px;font-weight:700}.save{background:var(--green);color:#07151a}.cancel{background:var(--panel2);color:var(--text)}
 .report{display:grid;grid-template-columns:1fr 1fr;gap:9px}.report .stat{background:var(--panel)}.smallbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:10px;padding:8px 10px}
 @media(min-width:600px){.app{padding-top:28px}.amount{font-size:42px}}
+
+.authbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0}.authbox h2{margin:0 0 8px;font-size:18px}.authbox p{color:var(--muted);font-size:13px}.authbox input{width:100%;padding:12px;margin:6px 0 10px;border-radius:11px;border:1px solid var(--line);background:#0c1727;color:var(--text);font:inherit}.authbox button,.logout{padding:11px 14px;border:0;border-radius:11px;background:var(--green);color:#07151a;font-weight:700}.authstatus{font-size:13px;color:var(--muted);margin-top:10px}.topright{display:flex;align-items:center;gap:8px}.logout{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-size:12px}.hidden{display:none!important}
 </style>
 </head>
 <body>
 <div class="app">
- <header class="top"><div><div class="brand">Kişisel Finans</div><div class="sub">Gelirini, giderini ve bakiyeni takip et</div></div><input class="month" id="monthPick" type="month" aria-label="Ay seç"></header>
+ <header class="top"><div><div class="brand">Kişisel Finans</div><div class="sub">Gelirini, giderini ve bakiyeni takip et</div></div><div class="topright"><input class="month" id="monthPick" type="month" aria-label="Ay seç"><button class="logout hidden" id="logoutBtn">Çıkış</button></div></header>
+ <section class="authbox" id="authBox"><h2>Hesabına giriş yap</h2><p>Bu uygulama kişisel kullanım içindir. Yeni üyelik oluşturma kapalıdır.</p><form id="loginForm"><label class="muted" for="email">E-posta</label><input id="email" type="email" autocomplete="username" required placeholder="E-posta adresin"><label class="muted" for="password">Şifre</label><input id="password" type="password" autocomplete="current-password" required placeholder="Şifren"><button type="submit">Giriş yap</button></form><div class="authstatus" id="authStatus"></div></section>
+ <div id="appContent" class="hidden">
  <section class="balance">
   <div class="eyebrow">SEÇİLİ AY · KALAN</div><div class="amount" id="balance">₺0,00</div>
   <div class="stats"><div class="stat"><span>Toplam gelir</span><strong class="positive" id="income">₺0,00</strong></div><div class="stat"><span>Toplam gider</span><strong class="negative" id="expense">₺0,00</strong></div></div>
@@ -36,7 +41,8 @@ dialog{width:min(94%,520px);border:1px solid var(--line);border-radius:22px;back
  <div class="sectionhead"><h2>Aylık özet</h2><span class="muted">Seçili ay</span></div>
  <div class="report"><div class="stat"><span>Gelir sayısı</span><strong id="incomeCount">0</strong></div><div class="stat"><span>Gider sayısı</span><strong id="expenseCount">0</strong></div></div>
 </div>
-<div class="bottom"><button id="exportBtn">Yedeği dışa aktar</button><button id="importBtn">Yedek yükle</button></div>
+</div>
+<div class="bottom hidden" id="bottomBar"><button id="exportBtn">Yedeği dışa aktar</button><button id="importBtn">Yedek yükle</button></div>
 <input type="file" id="fileInput" accept="application/json" hidden>
 <dialog id="entryDialog">
  <h2 id="dialogTitle">Yeni işlem</h2>
@@ -50,68 +56,56 @@ dialog{width:min(94%,520px);border:1px solid var(--line);border-radius:22px;back
  </form>
 </dialog>
 <script>
-const KEY='kisisel-finans-v1';
+const SUPABASE_URL='https://iglrytrfnosksrqmswoi.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_JExNuDNd_6HO6S1q7YyfZQ_bFuZ8iQG';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const categories={income:['Maaş','Serbest iş','Ek gelir','Yatırım geliri','Diğer'],expense:['Market','Fatura','Kira','Ulaşım','Yeme-içme','Sağlık','Alışveriş','Eğlence','Eğitim','Diğer']};
-let records=[];let filter='all';
+let records=[];let filter='all';let currentUser=null;
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n);
 const today=()=>new Date().toISOString().slice(0,10);
 const monthNow=()=>today().slice(0,7);
-function load(){try{records=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(records))records=[];}catch{records=[]}}
-function persist(){localStorage.setItem(KEY,JSON.stringify(records))}
+function status(message,isError=false){$('authStatus').textContent=message;$('authStatus').style.color=isError?'var(--red)':'var(--muted)'}
 function selected(){return $('monthPick').value||monthNow()}
+function showApp(user){currentUser=user;$('authBox').classList.toggle('hidden',!!user);$('appContent').classList.toggle('hidden',!user);$('bottomBar').classList.toggle('hidden',!user);$('logoutBtn').classList.toggle('hidden',!user);if(user)loadCloud()}
+async function loadCloud(){
+ $('transactions').innerHTML='<div class="empty">Veriler yükleniyor…</div>';
+ const {data,error}=await db.from('islemler').select('*').order('date',{ascending:false}).order('created',{ascending:false});
+ if(error){$('transactions').innerHTML='<div class="empty">Veriler yüklenemedi: '+escapeHtml(error.message)+'</div>';return}
+ records=(data||[]).map(r=>({id:r.id,type:r.type,amount:Number(r.amount),category:r.category,date:r.date,method:r.method||'Nakit',note:r.note||'',created:Number(r.created||0)}));render();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
  const month=selected(), rows=records.filter(r=>r.date?.startsWith(month));
- const inc=rows.filter(r=>r.type==='income').reduce((s,r)=>s+r.amount,0);
- const exp=rows.filter(r=>r.type==='expense').reduce((s,r)=>s+r.amount,0);
+ const inc=rows.filter(r=>r.type==='income').reduce((s,r)=>s+r.amount,0),exp=rows.filter(r=>r.type==='expense').reduce((s,r)=>s+r.amount,0);
  $('balance').textContent=money(inc-exp);$('income').textContent=money(inc);$('expense').textContent=money(exp);
  $('incomeCount').textContent=rows.filter(r=>r.type==='income').length;$('expenseCount').textContent=rows.filter(r=>r.type==='expense').length;
  const visible=rows.filter(r=>filter==='all'||r.type===filter).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
- $('count').textContent=rows.length+' kayıt';
- const host=$('transactions');host.innerHTML='';
+ $('count').textContent=rows.length+' kayıt';const host=$('transactions');host.innerHTML='';
  if(!visible.length){host.innerHTML='<div class="empty">Bu ay için henüz işlem yok.<br>İlk gelir veya giderini ekleyebilirsin.</div>';return}
- visible.forEach(r=>{
-  const el=document.createElement('div');el.className='item';
-  const icon=r.type==='income'?'↗':'↙';
-  const sign=r.type==='income'?'+':'−';
-  el.innerHTML=`<div class="dot">${icon}</div><div class="details"><b></b><small></small></div><div class="right"><b class="${r.type==='income'?'positive':'negative'}"></b><small class="muted">${r.method||''}</small></div><button class="delete" title="Kaydı sil" aria-label="Kaydı sil">×</button>`;
-  el.querySelector('.details b').textContent=r.category+(r.note?' · '+r.note:'');
-  el.querySelector('.details small').textContent=new Date(r.date+'T12:00:00').toLocaleDateString('tr-TR');
-  el.querySelector('.right b').textContent=sign+money(r.amount);
-  el.querySelector('.delete').onclick=()=>{if(confirm('Bu işlem silinsin mi?')){records=records.filter(x=>x.id!==r.id);persist();render()}};
-  host.appendChild(el);
+ visible.forEach(r=>{const el=document.createElement('div');el.className='item';const icon=r.type==='income'?'↗':'↙',sign=r.type==='income'?'+':'−';
+ el.innerHTML=`<div class="dot">${icon}</div><div class="details"><b></b><small></small></div><div class="right"><b class="${r.type==='income'?'positive':'negative'}"></b><small class="muted"></small></div><button class="delete" title="Kaydı sil" aria-label="Kaydı sil">×</button>`;
+ el.querySelector('.details b').textContent=r.category+(r.note?' · '+r.note:'');el.querySelector('.details small').textContent=new Date(r.date+'T12:00:00').toLocaleDateString('tr-TR');el.querySelector('.right b').textContent=sign+money(r.amount);el.querySelector('.right small').textContent=r.method||'';
+ el.querySelector('.delete').onclick=async()=>{if(!confirm('Bu işlem silinsin mi?'))return;const {error}=await db.from('islemler').delete().eq('id',r.id);if(error){alert('Silinemedi: '+error.message);return}records=records.filter(x=>x.id!==r.id);render()};host.appendChild(el);
  });
 }
-function openEntry(type){
- $('type').value=type;$('dialogTitle').textContent=type==='income'?'Gelir ekle':'Gider ekle';
- $('category').innerHTML=categories[type].map(c=>`<option></option>`).join('');
- [...$('category').options].forEach((o,i)=>o.textContent=categories[type][i]);
- $('date').value=today();$('amount').value='';$('note').value='';$('method').value='Nakit';$('entryDialog').showModal();
-}
-$('addIncome').onclick=()=>openEntry('income');$('addExpense').onclick=()=>openEntry('expense');
-$('cancel').onclick=()=>$('entryDialog').close();
-$('entryForm').onsubmit=e=>{
- e.preventDefault();const amount=Number($('amount').value);
- if(!Number.isFinite(amount)||amount<=0)return;
- records.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),type:$('type').value,amount,category:$('category').value,date:$('date').value,method:$('method').value,note:$('note').value.trim(),created:Date.now()});
- persist();$('entryDialog').close();render();
-};
+function openEntry(type){$('type').value=type;$('dialogTitle').textContent=type==='income'?'Gelir ekle':'Gider ekle';$('category').innerHTML=categories[type].map(c=>`<option>${escapeHtml(c)}</option>`).join('');$('date').value=today();$('amount').value='';$('note').value='';$('method').value='Nakit';$('entryDialog').showModal()}
+$('addIncome').onclick=()=>openEntry('income');$('addExpense').onclick=()=>openEntry('expense');$('cancel').onclick=()=>$('entryDialog').close();
+$('entryForm').onsubmit=async e=>{e.preventDefault();const amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return;
+ const payload={type:$('type').value,amount,category:$('category').value,date:$('date').value,method:$('method').value,note:$('note').value.trim()};
+ const {data,error}=await db.from('islemler').insert(payload).select().single();if(error){alert('Kayıt eklenemedi: '+error.message);return}
+ records.unshift({id:data.id,type:data.type,amount:Number(data.amount),category:data.category,date:data.date,method:data.method||'Nakit',note:data.note||'',created:Number(data.created||0)});$('entryDialog').close();render();
+ };
 $('monthPick').value=monthNow();$('monthPick').onchange=render;
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render()});
-$('exportBtn').onclick=()=>{
- const blob=new Blob([JSON.stringify({app:'Kişisel Finans',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kisisel-finans-yedek-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);
-};
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'Kişisel Finans',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kisisel-finans-yedek-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)};
 $('importBtn').onclick=()=>$('fileInput').click();
-$('fileInput').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;
- try{const data=JSON.parse(await file.text());const incoming=Array.isArray(data)?data:data.records;if(!Array.isArray(incoming))throw Error();
- if(!confirm('Yedekteki '+incoming.length+' kayıt mevcut kayıtların üzerine eklensin mi?'))return;
- const ids=new Set(records.map(r=>r.id));incoming.forEach(r=>{if(r&&r.id&&!ids.has(r.id)&&['income','expense'].includes(r.type)&&Number(r.amount)>0&&r.date){records.push(r);ids.add(r.id)}});
- persist();render();alert('Yedek içe aktarıldı.');
- }catch{alert('Yedek dosyası okunamadı.')}finally{e.target.value=''}
-};
-load();render();
+$('fileInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text()),incoming=Array.isArray(data)?data:data.records;if(!Array.isArray(incoming))throw Error();if(!confirm('Yedekteki '+incoming.length+' kayıt hesabına eklensin mi?'))return;
+ for(const r of incoming){if(!r||!['income','expense'].includes(r.type)||!(Number(r.amount)>0)||!r.date)continue;const {error}=await db.from('islemler').insert({type:r.type,amount:Number(r.amount),category:r.category||'Diğer',date:r.date,method:r.method||'Nakit',note:r.note||''});if(error)throw error}await loadCloud();alert('Yedek içe aktarıldı.');}catch(err){alert('Yedek içe aktarılamadı: '+(err.message||'Dosya okunamadı'))}finally{e.target.value=''}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();status('Giriş yapılıyor…');const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){status(error.message,true);return}status('Giriş başarılı.');showApp(data.user)};
+$('logoutBtn').onclick=async()=>{const {error}=await db.auth.signOut();if(error){alert(error.message);return}records=[];showApp(null)};
+(async()=>{const {data,error}=await db.auth.getSession();if(error){status(error.message,true);return}showApp(data.session?.user||null)})();
+db.auth.onAuthStateChange((_event,session)=>{if(session?.user&&session.user.id!==currentUser?.id)showApp(session.user);else if(!session?.user&&currentUser)showApp(null)});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
