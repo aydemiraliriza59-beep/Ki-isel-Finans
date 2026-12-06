@@ -28,23 +28,23 @@ dialog{width:min(94%,520px);border:1px solid var(--line);border-radius:22px;back
 #pinGate{position:fixed;inset:0;z-index:9999;background:#0b1520;overflow:auto;padding:24px;display:grid;place-items:center}#pinGate .authbox{width:min(100%,340px);text-align:center}#pinGate input{text-align:center}#pinGate button{margin:5px;cursor:pointer}#pinGate .link{background:transparent;color:#91bfff}#pinMsg{min-height:42px;color:#ff929b}#pinChange{margin:12px 0}
 
 .nav button.active{border-color:var(--green);color:var(--green)}.drawer{position:fixed;inset:0 auto 0 0;margin:0;width:min(85vw,320px);height:100%;max-height:100%;border-radius:0 18px 18px 0}.drawer button{display:block;width:100%;margin:12px 0;text-align:left}.editbtn{font-size:12px;padding:7px;flex-shrink:0}.topright{flex-wrap:wrap;justify-content:flex-end}.danger{width:100%;margin-top:20px;color:var(--red);background:transparent;border:1px solid var(--red);padding:12px;border-radius:12px}.stat strong{overflow-wrap:anywhere}
+
+.top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}.top #menuBtn{grid-column:1;width:44px}.monthHeading{grid-column:2;background:none;border:0;color:var(--text);font:inherit;font-size:23px;font-weight:750;text-align:center;padding:10px 0;cursor:pointer;min-width:0}.monthHeading span:last-child{font-size:16px;color:var(--muted)}.headerSpacer{grid-column:3}.actions{grid-template-columns:minmax(0,1fr)}.balance .amount{margin:8px 0 0;overflow-wrap:anywhere}.balance .eyebrow{font-size:14px}.bottom button{max-width:360px}.drawer::backdrop{background:#0009}
 </style>
 </head>
 <body>
 <div class="app">
- <header class="top"><button class="smallbtn hidden" id="menuBtn" aria-label="Menü">☰</button><div><div class="brand">Kişisel Finans</div><div class="sub">Gelirini, giderini ve bakiyeni takip et</div></div><div class="topright"><input class="month" id="monthPick" type="month" aria-label="Ay seç"></div></header>
+ <header class="top"><button class="smallbtn hidden" id="menuBtn" aria-label="Menü">☰</button><button id="monthHeading" class="monthHeading" aria-label="Ay ve yıl seç"><span id="monthLabel"></span> <span aria-hidden="true">⌄</span></button><span class="headerSpacer"></span></header>
+ <dialog id="monthDialog"><h2>Ay ve yıl seç</h2><div class="field"><input class="month" id="monthPick" type="month" aria-label="Ay seç" required></div><div class="formbuttons"><button class="save" id="monthDone">Tamam</button></div></dialog>
  <section class="authbox" id="authBox"><h2>Hesabına giriş yap</h2><p>Bu uygulama kişisel kullanım içindir. Yeni üyelik oluşturma kapalıdır.</p><form id="loginForm"><label class="muted" for="email">E-posta</label><input id="email" type="email" autocomplete="username" required placeholder="E-posta adresin"><label class="muted" for="password">Şifre</label><input id="password" type="password" autocomplete="current-password" required placeholder="Şifren"><button type="submit">Giriş yap</button></form><div class="authstatus" id="authStatus"></div></section>
  <div id="appContent" class="hidden">
- <section class="balance" id="homeSummary">
-  <div class="eyebrow" id="monthTitle"></div><div class="muted">Kalan</div><div class="amount" id="balance">₺0,00</div>
-  <div class="stats"><div class="stat"><span>Toplam gelir</span><strong class="positive" id="income">₺0,00</strong></div><div class="stat"><span>Toplam gider</span><strong class="negative" id="expense">₺0,00</strong></div></div>
- </section>
+ <section class="balance" id="homeSummary"><div class="eyebrow" id="totalLabel">Toplam gelir</div><div class="amount positive" id="totalAmount">₺0,00</div></section>
  <div class="actions"><button class="action" id="addIncome">＋ Gelir ekle</button><button class="action out" id="addExpense">－ Gider ekle</button></div>
- <section id="history" class="hidden"><div class="sectionhead"><h2 id="historyTitle">İşlemler</h2><span class="muted" id="count">0 kayıt</span></div><div class="list" id="transactions"></div></section>
+ <section id="history"><div class="sectionhead"><h2 id="historyTitle">İşlemler</h2><span class="muted" id="count">0 kayıt</span></div><div class="list" id="transactions"></div></section>
 
 </div>
 </div>
-<nav class="bottom nav hidden" id="bottomBar"><button data-filter="all" class="active">Ana ekran</button><button data-filter="income">Gelirler</button><button data-filter="expense">Giderler</button></nav>
+<nav class="bottom nav hidden" id="bottomBar"><button data-filter="income" class="active">Gelirler</button><button data-filter="expense">Giderler</button></nav>
 <dialog class="drawer" id="menuDialog"><h2>Ayarlar</h2><button class="smallbtn" id="menuClose">Menüyü kapat</button><button class="smallbtn" id="pinChange">PIN değiştir</button><button class="smallbtn" id="exportBtn">Yedeği dışa aktar</button><button class="smallbtn" id="importBtn">Yedek yükle</button><button class="smallbtn" id="logoutBtn">Çıkış</button></dialog>
 <input type="file" id="fileInput" accept="application/json" hidden>
 <dialog id="entryDialog">
@@ -65,7 +65,7 @@ const SUPABASE_URL='https://iglrytrfnosksrqmswoi.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_JExNuDNd_6HO6S1q7YyfZQ_bFuZ8iQG';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const categories={income:['Maaş','Serbest iş','Ek gelir','Yatırım geliri','Diğer'],expense:['Market','Fatura','Kira','Ulaşım','Yeme-içme','Sağlık','Alışveriş','Eğlence','Eğitim','Diğer']};
-let records=[];let filter='all';let currentUser=null;
+let records=[];let filter='income';let currentUser=null;
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n);
 const today=()=>new Date().toISOString().slice(0,10);
@@ -77,7 +77,7 @@ const key=()=> 'kf-pin-v1:'+currentUser.id;
 function readPin(){return JSON.parse(localStorage.getItem(key())||'null')}
 function writePin(v){localStorage.setItem(key(),JSON.stringify(v))}
 async function digest(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:210000,hash:'SHA-256'},k,256);return Array.from(new Uint8Array(bits),x=>x.toString(16).padStart(2,'0')).join('')}
-function hideFinance(){for(const id of ['appContent','bottomBar','menuBtn'])$(id).classList.add('hidden');if($('entryDialog').open)$('entryDialog').close();if($('menuDialog').open)$('menuDialog').close();}
+function hideFinance(){for(const id of ['appContent','bottomBar','menuBtn'])$(id).classList.add('hidden');if($('monthDialog').open)$('monthDialog').close();if($('entryDialog').open)$('entryDialog').close();if($('menuDialog').open)$('menuDialog').close();}
 function lock(mode){if(!currentUser)return;pinEpoch++;hideFinance();pinMode=mode||(readPin()?'unlock':'setup');$('pinGate').classList.remove('hidden');$('pinForm').classList.toggle('hidden',pinMode==='reset');$('pinReset').classList.toggle('hidden',pinMode!=='reset');$('pinAgain').classList.toggle('hidden',pinMode!=='setup');$('pinAgain').required=pinMode==='setup';$('pinSubmit').classList.toggle('hidden',pinMode==='unlock');$('pinForgot').classList.toggle('hidden',pinMode!=='unlock');$('pinBack').classList.toggle('hidden',pinMode!=='reset');$('pinTitle').textContent=pinMode==='setup'?'Yeni 4 haneli PIN belirle':pinMode==='reset'?'PIN sıfırlama':'4 haneli PIN kodunu gir';$('pinInput').value=$('pinAgain').value=$('resetPassword').value='';$('resetEmail').value=currentUser.email||'';$('pinMsg').textContent='';tickPin()}
 function tickPin(){if(!currentUser||$('pinGate').classList.contains('hidden'))return;const p=readPin();const left=Math.max(0,Math.ceil(((p?.until||0)-Date.now())/1000));$('pinSubmit').disabled=pinBusy||(pinMode==='unlock'&&left>0);$('pinInput').disabled=pinBusy||(pinMode==='unlock'&&left>0);if(pinMode==='unlock'&&left>0)$('pinMsg').textContent='5 hatalı giriş. '+left+' saniye bekle.';else if(pinMode==='unlock'&&p?.until){p.until=0;p.fail=0;writePin(p);$('pinMsg').textContent='Tekrar deneyebilirsin.'}}
 setInterval(tickPin,250);
@@ -97,12 +97,15 @@ async function loadCloud(){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
  const month=selected(), rows=records.filter(r=>r.date?.startsWith(month));
- const inc=rows.filter(r=>r.type==='income').reduce((s,r)=>s+r.amount,0),exp=rows.filter(r=>r.type==='expense').reduce((s,r)=>s+r.amount,0);
- $('balance').textContent=money(inc-exp);$('income').textContent=money(inc);$('expense').textContent=money(exp);
- const m=new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long'});$('monthTitle').textContent=m+' Hesabı';$('homeSummary').classList.toggle('hidden',filter!=='all');$('history').classList.toggle('hidden',filter==='all');$('historyTitle').textContent=filter==='income'?'Gelirler':'Giderler';$('addIncome').classList.toggle('hidden',filter==='expense');$('addExpense').classList.toggle('hidden',filter==='income');
- const visible=rows.filter(r=>filter==='all'||r.type===filter).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+ const isIncome=filter==='income';
+ const visible=rows.filter(r=>r.type===filter).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+ $('monthLabel').textContent=new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+ $('totalLabel').textContent=isIncome?'Toplam gelir':'Toplam gider';
+ $('totalAmount').textContent=money(visible.reduce((sum,r)=>sum+r.amount,0));
+ $('totalAmount').classList.toggle('positive',isIncome);$('totalAmount').classList.toggle('negative',!isIncome);
+ $('historyTitle').textContent=isIncome?'Gelirler':'Giderler';$('addIncome').classList.toggle('hidden',!isIncome);$('addExpense').classList.toggle('hidden',isIncome);
  $('count').textContent=visible.length+' kayıt';const host=$('transactions');host.innerHTML='';
- if(!visible.length){host.innerHTML='<div class="empty">Bu ay için henüz işlem yok.<br>İlk gelir veya giderini ekleyebilirsin.</div>';return}
+ if(!visible.length){host.innerHTML='<div class="empty">Bu ay için henüz işlem yok.<br>Yeni bir işlem ekleyebilirsin.</div>';return}
  visible.forEach(r=>{const el=document.createElement('div');el.className='item';const icon=r.type==='income'?'↗':'↙',sign=r.type==='income'?'+':'−';
  el.innerHTML=`<div class="dot">${icon}</div><div class="details"><b></b><small></small></div><div class="right"><b class="${r.type==='income'?'positive':'negative'}"></b><small class="muted"></small></div><button class="smallbtn editbtn" type="button">Düzenle</button>`;
  el.querySelector('.details b').textContent=r.note?.trim()||r.category;el.querySelector('.details small').textContent=new Date(r.date+'T12:00:00').toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+r.category;el.querySelector('.right b').textContent=sign+money(r.amount);el.querySelector('.right small').textContent=r.method||'';
@@ -116,6 +119,8 @@ $('entryForm').onsubmit=async e=>{e.preventDefault();if(entryBusy)return;const a
 $('deleteEntry').onclick=async()=>{if(entryBusy||!editingId||!confirm('Bu işlem kalıcı olarak silinsin mi?'))return;const id=editingId;entryBusy=true;try{const {error}=await db.from('islemler').delete().eq('id',id);if(error)throw error;$('entryDialog').close();await loadCloud()}catch(err){alert('Silinemedi: '+err.message)}finally{entryBusy=false}};
 $('menuBtn').onclick=()=>$('menuDialog').showModal();$('menuClose').onclick=()=>$('menuDialog').close();
 $('monthPick').value=monthNow();$('monthPick').onchange=render;
+$('monthHeading').onclick=()=>$('monthDialog').showModal();$('monthDone').onclick=()=>{$('monthDialog').close();render()};
+$('menuDialog').addEventListener('click',e=>{if(e.target!==$('menuDialog'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()});render();
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render()});
 $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'Kişisel Finans',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kisisel-finans-yedek-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)};
 $('importBtn').onclick=()=>$('fileInput').click();
