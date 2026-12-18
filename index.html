@@ -47,6 +47,10 @@ body{touch-action:pan-x pan-y} .drawer[open]{display:flex;flex-direction:column}
 .debtrow{width:100%;color:var(--text);text-align:left;font:inherit;cursor:pointer}.debtHistory{margin-top:18px}.debtHistory .item{margin:6px 0}.debtActions{display:flex;gap:8px;margin:16px 0}.debtActions button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line)}
 #homeSummary{display:flex;align-items:center;justify-content:space-between;gap:12px}.summaryMain{flex:1;min-width:0}.currentBalanceBox{flex:0 1 45%;min-width:0;text-align:right;color:#fff;font-size:12px;overflow-wrap:anywhere}.currentBalanceBox strong{display:block;color:#fff;font-size:clamp(15px,4vw,22px);margin-top:6px;font-weight:700;font-variant-numeric:tabular-nums}
 
+/* V15: keep the bottom navigation above every scrolling transaction. */
+.app{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.bottom{z-index:100;background:var(--bg);isolation:isolate}
+.swipe-row{isolation:isolate}
 /* Swipeable transaction rows; amounts remain on one line. */
 .swipe-row{position:relative;overflow:hidden;background:#203858;border-radius:15px;min-width:0;--reveal:82px;touch-action:pan-y}
 .swipe-row .item{position:relative;z-index:1;touch-action:pan-y;transition:transform .18s ease;will-change:transform;align-items:center;user-select:none;-webkit-user-select:none;cursor:grab}
@@ -168,41 +172,60 @@ function revealSwipe(row){
 document.addEventListener('pointerdown',e=>{if(openSwipe&&!openSwipe.contains(e.target))closeSwipe()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwipe()});
 function bindSwipe(row,item,button,edit){
- let start=null,dragged=false;
+ // Capture the pointer on the stationary wrapper, not the translating item.
+ // This avoids losing the gesture when a nested touch target or the item moves.
+ let start=null;
  const width=()=>button.offsetWidth||82;
- item.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0)return;
-  start={id:e.pointerId,x:e.clientX,y:e.clientY,offset:row.classList.contains('open')?-width():0};
-  dragged=false;
+ const threshold=12;
+ const classify=(dx,dy)=>{
+  if(Math.abs(dx)>=5&&Math.abs(dx)>=Math.abs(dy)*.85)return 'horizontal';
+  if(Math.abs(dy)>=10&&Math.abs(dy)>Math.abs(dx)*1.4)return 'vertical';
+  return null;
+ };
+ row.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||!item.contains(e.target))return;
+  start={id:e.pointerId,x:e.clientX,y:e.clientY,opened:row.classList.contains('open'),direction:null};
+  // A stable capture keeps movement and release events on this row.
+  try{row.setPointerCapture(e.pointerId)}catch(_){}
  });
- item.addEventListener('pointermove',e=>{
+ row.addEventListener('pointermove',e=>{
   if(!start||e.pointerId!==start.id)return;
   const dx=e.clientX-start.x,dy=e.clientY-start.y;
-  if(!dragged){
-   if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){start=null;return}
-   if(Math.abs(dx)<8||Math.abs(dx)<=Math.abs(dy))return;
-   dragged=true;item.setPointerCapture(e.pointerId);
-   if(openSwipe!==row)closeSwipe();
-   item.style.transition='none';
+  if(!start.direction){
+   start.direction=classify(dx,dy);
+   if(start.direction==='horizontal'){
+    if(openSwipe!==row)closeSwipe();
+    item.style.transition='none';
+   }
   }
-  item.style.transform='translateX('+Math.max(-width(),Math.min(0,start.offset+dx))+'px)';
+  if(start.direction!=='horizontal')return;
+  const initial=start.opened?-width():0;
+  item.style.transform='translateX('+Math.max(-width(),Math.min(0,initial+dx))+'px)';
  });
- const end=(e,cancel=false)=>{
+ const finish=(e,cancel=false)=>{
   if(!start||e.pointerId!==start.id)return;
-  if(dragged){
-   const dx=e.clientX-start.x;
-   const shouldOpen=cancel?start.offset<0:(start.offset+dx<-width()*.38);
-   item.style.transition='';item.style.transform='';
-   if(shouldOpen)revealSwipe(row);else if(openSwipe===row)closeSwipe();
-   else row.classList.remove('open');
+  const gesture=start;start=null;
+  const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+  const direction=gesture.direction||classify(dx,dy);
+  let shouldOpen=gesture.opened;
+  if(!cancel&&direction==='horizontal'){
+   // A small deliberate swipe opens or closes; the thresholds are symmetric.
+   if(dx<=-threshold)shouldOpen=true;
+   else if(dx>=threshold)shouldOpen=false;
+  }else if(!cancel&&!direction&&Math.hypot(dx,dy)<8&&gesture.opened){
+   // A simple tap on an open row closes it as well.
+   shouldOpen=false;
   }
-  start=null;
+  item.style.transition='';item.style.transform='';
+  if(shouldOpen)revealSwipe(row);else if(openSwipe===row)closeSwipe();
+  else row.classList.remove('open');
  };
- item.addEventListener('pointerup',e=>end(e));
- item.addEventListener('pointercancel',e=>end(e,true));
- item.addEventListener('lostpointercapture',e=>end(e,true));
- item.addEventListener('pointerleave',()=>{if(!dragged)start=null});
- item.addEventListener('click',()=>{if(dragged){dragged=false;return}if(openSwipe===row)closeSwipe()});
+ row.addEventListener('pointerup',e=>finish(e));
+ row.addEventListener('pointercancel',e=>finish(e,true));
+ row.addEventListener('lostpointercapture',e=>{
+  // Ignore capture loss from a descendant when transferring capture to the row.
+  if(e.target===row)finish(e,true);
+ });
  item.addEventListener('keydown',e=>{
   if(['Enter',' ','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();
    if(e.key==='ArrowRight'||(openSwipe===row&&e.key!=='ArrowLeft'))closeSwipe();else{revealSwipe(row);button.focus()}
@@ -241,7 +264,7 @@ function render(){
  visible.forEach(r=>{
  const row=document.createElement('div');row.className='swipe-row';
  const icon=r.type==='income'?'↗':'↙',sign=r.type==='income'?'+':'−';
- row.innerHTML=`<button class="swipe-edit" type="button" tabindex="-1" aria-hidden="true"><span aria-hidden="true">✎</span>Düzenle</button><div class="item txn" tabindex="0" role="button" aria-label="İşlem seçeneklerini açmak için sola kaydır veya Enter tuşuna bas" aria-expanded="false"><div class="dot">${icon}</div><div class="details"><b></b><small></small><small></small></div><div class="right"><b class="${r.type==='income'?'positive':'negative'}"></b><small class="runningBalance"></small></div></div>`;
+ row.innerHTML=`<button class="swipe-edit" type="button" tabindex="-1" aria-hidden="true"><span aria-hidden="true">✎</span>Düzenle</button><div class="item txn" tabindex="0" role="button" aria-label="Düzenlemek için sola kaydır veya Enter tuşuna bas; kapatmak için sağa kaydır veya satıra dokun" aria-expanded="false"><div class="dot">${icon}</div><div class="details"><b></b><small></small><small></small></div><div class="right"><b class="${r.type==='income'?'positive':'negative'}"></b><small class="runningBalance"></small></div></div>`;
  const el=row.querySelector('.item');
  el.querySelector('.details b').textContent=r.note?.trim()||r.category;const meta=el.querySelectorAll('.details small');
  meta[0].textContent=new Date(r.date+'T12:00:00').toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+r.category;
@@ -280,6 +303,21 @@ async function loadDebts(){const uid=currentUser?.id;if(!uid)return;const {data,
 function renderDebts(){ $('currentBalanceBox').classList.add('hidden'); $('monthLabel').textContent='Borçlar';$('monthHeading').disabled=true;$('totalLabel').textContent='Toplam kalan borç';$('totalAmount').textContent=debtError?'—':money(debts.reduce((a,b)=>a+Number(b.amount),0));$('totalAmount').classList.remove('positive');$('totalAmount').classList.add('negative');$('historyTitle').textContent='Borçlarım';$('addIncome').classList.add('hidden');$('addExpense').classList.add('hidden');$('addDebt').classList.remove('hidden');$('count').textContent=debts.length+' kayıt';const host=$('transactions');host.innerHTML='';if(debtError||!debts.length){host.textContent=debtError?'Borçlar yüklenemedi. Supabase kurulumunu kontrol et.':'Henüz borç kaydı yok.';return}for(const d of debts){const el=document.createElement('button');el.className='item debtrow';el.innerHTML='<div class="details"><b></b><small></small></div><div class="right"><b></b></div><span aria-hidden="true">›</span>';el.querySelector('.details b').textContent=d.name;el.querySelector('.details small').textContent=Number(d.amount)===0?'Ödendi':(d.due_date?'Vade: '+d.due_date:'Kalan borç');el.querySelector('.right b').textContent=money(Number(d.amount));el.querySelector('.right b').className=Number(d.amount)===0?'positive':'negative';el.onclick=()=>showDebt(d);host.appendChild(el)}}
 function showDebt(d){activeDebt=d;$('detailName').textContent=d.name;$('detailAmount').textContent=money(Number(d.amount));$('detailPay').disabled=Number(d.amount)<=0;const host=$('debtHistory');host.replaceChildren();for(const h of [...(d.history||[])].reverse()){const el=document.createElement('div');el.className='item';el.innerHTML='<div class="details"><b></b><small></small><small></small></div><div class="right"><b></b><small></small></div>';const names={opening:'Borç oluşturuldu',legacy:'Mevcut borç devri',payment:'Ödeme yapıldı',adjustment:'Borç güncellendi',edit:'Bilgiler güncellendi'};el.querySelector('.details b').textContent=names[h.kind]||'İşlem';const sm=el.querySelectorAll('.details small');sm[0].textContent=h.date||'';sm[1].textContent=h.note||'';const delta=Number(h.delta);el.querySelector('.right b').textContent=(delta>0?'+':delta<0?'−':'')+money(Math.abs(delta));el.querySelector('.right b').className=delta<0?'positive':'negative';el.querySelector('.right small').textContent='Kalan: '+money(Number(h.balance));host.appendChild(el)}if(!host.children.length)host.textContent='Henüz işlem geçmişi yok.';if(!$('debtDetail').open)$('debtDetail').showModal();scheduleMoneyFit()}
 function openDebt(d=null){debtId=d?.id||null;activeDebt=d;$('debtTitle').textContent=d?'Borç güncelle':'Borç ekle';$('debtName').value=d?.name||'';$('debtAmount').value=d?.amount??'';$('debtEventDate').value=today();$('debtDate').value=d?.due_date||'';$('debtNote').value=d?.note||'';$('debtDelete').classList.toggle('hidden',!d);$('debtDialog').showModal()}
+// Clicking the native dialog backdrop closes only the debt detail panel.
+// A press starting inside the panel (including history scrolling) cannot dismiss it.
+const debtDetailDialog=$('debtDetail');
+const outsideDebtDetail=e=>{
+ const rect=debtDetailDialog.getBoundingClientRect();
+ return e.target===debtDetailDialog&&(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom);
+};
+let debtBackdropPress=false;
+debtDetailDialog.addEventListener('pointerdown',e=>{debtBackdropPress=outsideDebtDetail(e)});
+debtDetailDialog.addEventListener('pointercancel',()=>{debtBackdropPress=false});
+debtDetailDialog.addEventListener('click',e=>{
+ if(debtBackdropPress&&outsideDebtDetail(e)&&debtDetailDialog.open)debtDetailDialog.close();
+ debtBackdropPress=false;
+});
+debtDetailDialog.addEventListener('close',()=>{debtBackdropPress=false});
 $('detailClose').onclick=()=>$('debtDetail').close();$('detailEdit').onclick=()=>{$('debtDetail').close();openDebt(activeDebt)};$('detailPay').onclick=()=>{$('debtDetail').close();$('payAmount').value='';$('payAmount').max=activeDebt.amount;$('payDate').value=today();$('payNote').value='';$('payMethod').value='Diğer';$('paymentDialog').showModal()};$('payCancel').onclick=()=>{$('paymentDialog').close();showDebt(activeDebt)};
 async function updateDebt(d,payload){const {data,error}=await db.from('borclar').update(payload).eq('id',d.id).eq('revision',d.revision).select('id');if(error)throw error;if(!data?.length)throw Error('Borç başka bir cihazda değişmiş. Ekranı kapatıp yeniden aç.');}
 async function refreshDetail(id){await loadDebts();const d=debts.find(x=>x.id===id);if(d&&$('pinGate').classList.contains('hidden')&&currentUser)showDebt(d)}
