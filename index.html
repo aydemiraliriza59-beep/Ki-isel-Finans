@@ -361,7 +361,6 @@ html.kf-drawer-scroll-locked body{position:fixed;top:var(--kf-drawer-top,0px);le
   <button class="smallbtn" id="categorySettings"><span data-icon="tag"></span> Özel kategoriler</button>
   <button class="smallbtn" id="notificationSettings"><span data-icon="bell"></span> Vade bildirimlerini aç</button>
   <p class="menuNote">Vade kontrolü uygulama açıkken yapılır.</p>
-  <button class="smallbtn" id="backupSettings"><span data-icon="download"></span> Yedekleme</button>
  </section>
  <button class="smallbtn" id="logoutBtn"><span data-icon="logout"></span> Çıkış</button>
 </dialog>
@@ -1167,7 +1166,7 @@ async function bkRefreshCloud(uid){
 }
 function bkClearSecrets(){$('backupToken').value='';$('backupSecret').value='';$('drivePassword').value='';$('driveFile').value='';$('secretBox').classList.add('hidden');$('driveDecryptBox').classList.add('hidden');$('backupPreview').classList.add('hidden');bkPending=null}
 function bkPreview(snapshot){const uid=currentUser?.id;bkValidate(snapshot,uid);bkPending={snapshot};$('backupPreview').classList.remove('hidden');$('previewBackupInfo').textContent=bkDate(snapshot.createdAt)+' · '+snapshot.records.length+' gelir/gider kaydı · '+snapshot.debts.length+' borç';$('driveDecryptBox').classList.add('hidden')}
-$('backupSettings').onclick=async()=>{if(!bkAllowed(currentUser?.id))return;$('menuDialog').close();bkClearSecrets();bkCloud=null;$('cloudEnable').disabled=true;$('cloudDisable').classList.add('hidden');$('backupMessage').textContent=bkStatus;$('localBackupStatus').textContent='Kontrol ediliyor…';$('localBackupList').replaceChildren();$('cloudBackupStatus').textContent='Kontrol ediliyor…';$('backupDialog').showModal();const uid=currentUser.id;await Promise.all([bkRefreshLocal(uid),bkRefreshCloud(uid)]);queueLocalBackup();};
+$('backupStatusCard').onclick=async()=>{if(!bkAllowed(currentUser?.id))return;$('menuDialog').close();bkClearSecrets();bkCloud=null;$('cloudEnable').disabled=true;$('cloudDisable').classList.add('hidden');$('backupMessage').textContent=bkStatus;$('localBackupStatus').textContent='Kontrol ediliyor…';$('localBackupList').replaceChildren();$('cloudBackupStatus').textContent='Kontrol ediliyor…';$('backupDialog').showModal();const uid=currentUser.id;await Promise.all([bkRefreshLocal(uid),bkRefreshCloud(uid)]);queueLocalBackup();};
 $('backupClose').onclick=()=>$('backupDialog').close();
 $('backupDialog').addEventListener('close',bkClearSecrets);
 $('backupDialog').addEventListener('click',e=>{if(e.target!==$('backupDialog'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()});
@@ -1264,7 +1263,6 @@ async function bkSave(uid,snapshot,force=false){
  try{const row=await bkSaveCore(uid,snapshot,force);bkPanelAttempt(uid,true);return row}
  catch(e){bkPanelAttempt(uid,false);throw e}
 }
-$('backupStatusCard').onclick=()=>{if(bkAllowed(currentUser?.id))return $('backupSettings').onclick()};
 $('menuDialog').addEventListener('close',()=>{bkPanelGeneration++});
 setInterval(()=>{if(bkAllowed(currentUser?.id)&&$('menuDialog').open)void bkPanelRefresh(false)},60000);
 
