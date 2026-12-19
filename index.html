@@ -289,6 +289,14 @@ body[data-screen="debt"] #homeSummary{background:linear-gradient(135deg,#36291f,
 .bkPanelRow[data-state="bad"] .bkPanelMark{background:#452a37;color:var(--red)}
 @media(max-width:370px){.drawer #backupStatusCard{padding:12px 10px}.bkPanelRow{grid-template-columns:30px minmax(0,1fr) 20px;gap:7px}.bkPanelIcon{width:30px;height:30px}.bkPanelMark{width:20px;height:20px}}
 
+
+/* V22: freeze the page behind the modal drawer while preserving its own
+   independent scroll container and the underlying document's position. */
+html.kf-drawer-scroll-locked{overflow:hidden;overscroll-behavior:none;scroll-behavior:auto!important}
+html.kf-drawer-scroll-locked body{position:fixed;top:var(--kf-drawer-top,0px);left:var(--kf-drawer-left,0px);width:100%;padding-right:var(--kf-drawer-gutter,0px);overflow:hidden;overscroll-behavior:none}
+#menuDialog[open]{overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#menuDialog::backdrop{touch-action:none;overscroll-behavior:none}
+
 </style>
 </head>
 <body><div id="bootStatus" role="status">Oturum kontrol ediliyor…</div>
@@ -966,7 +974,7 @@ $('entryForm').onsubmit=async e=>{e.preventDefault();if(entryBusy)return;const a
  const {error}=await db.rpc('kf_edit_debt_payment',{p_entry_id:String(id),p_amount:amount,p_date:payload.date,p_method:payload.method,p_note:payload.note});if(error)throw error;
  }else{const query=id?db.from('islemler').update(payload).eq('id',id):db.from('islemler').insert(payload);const {error}=await query.select().single();if(error)throw error;}$('entryDialog').close();await loadCloud();showToast('İşlem kaydedildi');if(editingDebtPayment)await loadDebts()}catch(err){alert('İşlem kaydedilemedi: '+err.message)}finally{entryBusy=false}};
 $('deleteEntry').onclick=async()=>{if(entryBusy||!editingId||!confirm(editingDebtPayment?'Bu ödeme kaydı silinecek; ilgili borç hâlâ mevcutsa ödeme tutarı kalan borca iade edilecek. Devam edilsin mi?':'Bu işlem kalıcı olarak silinsin mi?'))return;const id=editingId;entryBusy=true;try{const {error}=editingDebtPayment?await db.rpc('kf_delete_debt_payment',{p_entry_id:String(id)}):await db.from('islemler').delete().eq('id',id);if(error)throw error;$('entryDialog').close();await loadCloud();showToast('İşlem silindi');if(editingDebtPayment)await loadDebts()}catch(err){alert('Silinemedi: '+err.message)}finally{entryBusy=false}};
-$('menuBtn').onclick=()=>{$('menuDialog').showModal();void bkPanelRefresh()};
+$('menuBtn').onclick=openFinanceDrawer;
 $('monthPick').value=monthNow();$('monthPick').onchange=()=>{resetSearch();render()};
 $('monthHeading').onclick=()=>{if(filter!=='debt'&&Date.now()>=monthSuppressUntil&&!$('monthDialog').open)$('monthDialog').showModal()};$('monthDone').onclick=()=>{$('monthDialog').close();resetSearch();render();animatePage()};
 $('menuDialog').addEventListener('click',e=>{if(e.target!==$('menuDialog'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()});render();
@@ -1259,6 +1267,58 @@ async function bkSave(uid,snapshot,force=false){
 $('backupStatusCard').onclick=()=>{if(bkAllowed(currentUser?.id))return $('backupSettings').onclick()};
 $('menuDialog').addEventListener('close',()=>{bkPanelGeneration++});
 setInterval(()=>{if(bkAllowed(currentUser?.id)&&$('menuDialog').open)void bkPanelRefresh(false)},60000);
+
+// V22 — The native modal already makes the background inert for clicks/focus.
+// Freeze document scroll too, and preserve its exact position when closed.
+let drawerScrollState=null;
+function lockDrawerScroll(){
+ if(drawerScrollState)return;
+ const root=document.documentElement;
+ const x=window.scrollX||0,y=window.scrollY||0;
+ const gutter=Math.max(0,(window.innerWidth||root.clientWidth)-root.clientWidth);
+ drawerScrollState={x,y};
+ root.style.setProperty('--kf-drawer-top',(-y)+'px');
+ root.style.setProperty('--kf-drawer-left',(-x)+'px');
+ root.style.setProperty('--kf-drawer-gutter',gutter+'px');
+ root.classList.add('kf-drawer-scroll-locked');
+}
+function unlockDrawerScroll(){
+ const state=drawerScrollState;
+ if(!state)return;
+ drawerScrollState=null;
+ const root=document.documentElement;
+ root.classList.remove('kf-drawer-scroll-locked');
+ root.style.removeProperty('--kf-drawer-top');
+ root.style.removeProperty('--kf-drawer-left');
+ root.style.removeProperty('--kf-drawer-gutter');
+ // Restore synchronously, without a smooth-scroll animation or a visible jump.
+ window.scrollTo(state.x,state.y);
+}
+function openFinanceDrawer(){
+ const drawer=$('menuDialog');
+ if(drawer.open)return;
+ lockDrawerScroll();
+ try{drawer.showModal()}
+ catch(e){unlockDrawerScroll();throw e}
+ void bkPanelRefresh();
+}
+function drawerContainsScroll(e){
+ const drawer=$('menuDialog');
+ if(e.target!==drawer)return !!e.target&&drawer.contains(e.target);
+ // The ::backdrop may be retargeted to the dialog itself. Distinguish it
+ // from a touch or wheel gesture on the actual panel padding.
+ const point=e.touches?.[0]||e;
+ const r=drawer.getBoundingClientRect();
+ return point.clientX>=r.left&&point.clientX<=r.right&&point.clientY>=r.top&&point.clientY<=r.bottom;
+}
+function preventDrawerBackdropScroll(e){
+ if($('menuDialog').open&&!drawerContainsScroll(e)&&e.cancelable)e.preventDefault();
+}
+$('menuDialog').addEventListener('close',()=>{
+ if(!$('menuDialog').open)unlockDrawerScroll();
+});
+document.addEventListener('wheel',preventDrawerBackdropScroll,{capture:true,passive:false});
+document.addEventListener('touchmove',preventDrawerBackdropScroll,{capture:true,passive:false});
 
 </script>
 </body></html>
