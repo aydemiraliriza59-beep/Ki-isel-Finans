@@ -190,6 +190,61 @@ body[data-screen="debt"] #homeSummary{background:linear-gradient(135deg,#36291f,
 #detailProgress.done progress::-moz-progress-bar{background:var(--green)}
 #debtHistory .item .debtColor{color:var(--orange)}
 
+/* V18: the overview is the first screen, with the chart in the main content. */
+#dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.dashboardCard{background:linear-gradient(155deg,#1a3150,#142338 60%,#131f30);border:1px solid #2d4562;border-radius:22px;padding:17px 15px 13px;min-width:0;box-shadow:0 9px 22px #070e1630}
+.dashboardBalanceLabel{color:#bdd0e5;font-size:12px;font-weight:600;margin-bottom:5px}
+.dashboardBalance{display:block;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;color:#f4f7ff;font-weight:800;font-size:clamp(30px,9vw,42px);letter-spacing:-.85px;line-height:1.12;margin:0 0 14px;min-width:0}
+.dashboardCard .chartHeading{margin:0 1px 7px;padding-top:10px;border-top:1px solid #ffffff16}
+.dashboardCard .chartHeading strong{font-size:12px}
+.dashboardCard .chartHeading span{color:#b1c4da;font-size:12px}
+.dashboardCard .chartPlot{width:100%;max-height:245px;aspect-ratio:286/160;overflow:visible}
+.dashboardCard .chartLegend{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 0}
+.dashboardCard .chartLegendItem{padding:7px 5px 6px;gap:5px;align-items:flex-start;background:#0a16266b;border:1px solid #ffffff09;border-radius:9px;display:flex;flex-direction:column}
+.dashboardCard .chartLegendItem>div{width:100%;min-width:0}
+.dashboardCard .chartLegendItem .chartSwatch{width:17px;margin-top:1px}
+.dashboardCard .chartLegendItem strong{font-size:10px;line-height:1.2;white-space:normal}
+.dashboardCard .chartLegendItem span.value{font-size:11px;margin-top:4px;white-space:nowrap;overflow-wrap:normal}
+.dashboardCard .chartStatus{font-size:10px;margin:7px 1px 0;line-height:1.35}
+.dashboardCard .chartEmpty{padding:36px 8px}
+.dashboardMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dashboardMetric{background:#152438;border:1px solid #283b52;color:var(--text);text-align:left;border-radius:15px;min-width:0;padding:12px 9px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:background .15s,transform .15s}
+.dashboardMetric:active{transform:scale(.98);background:#1c3046}
+.metricHead{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:11px;color:#b1c2d6;font-weight:600}
+.metricHead .si{width:14px;height:14px;flex:none}
+.dashboardMetric.income .metricHead .si,.dashboardMetric.income .metricAmount{color:var(--green)}
+.dashboardMetric.expense .metricHead .si,.dashboardMetric.expense .metricAmount{color:var(--red)}
+.dashboardMetric.debt .metricHead .si,.dashboardMetric.debt .metricAmount{color:var(--orange)}
+.metricAmount{display:block;font-size:clamp(13px,3.9vw,18px);line-height:1.18;font-weight:750;letter-spacing:-.2px;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;width:100%}
+.metricPeriod{color:#839ab3;font-size:10px;line-height:1.2}
+.actions.summaryActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 13px}
+.actions.summaryActions .action{font-size:14px;min-height:49px;padding:11px 6px}
+#bottomBar{gap:5px;justify-content:center}
+#bottomBar button{max-width:190px;min-width:0;padding-left:1px;padding-right:1px}
+#bottomBar button .si{width:21px;height:21px}
+#bottomBar button[data-filter="summary"].active{color:var(--green);background:#15342f}
+@media(max-width:375px){
+ .dashboardCard{padding:15px 10px 11px}
+ .dashboardCard .chartLegend{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .dashboardCard .chartLegendItem{padding:7px 6px;flex-direction:row;align-items:flex-start}
+ .dashboardCard .chartLegendItem .chartSwatch{width:10px;margin-top:6px}
+ .dashboardCard .chartLegendItem strong{font-size:11px}
+ .dashboardCard .chartLegendItem span.value{font-size:12px}
+ .dashboardMetrics{gap:6px}
+ .dashboardMetric{padding:10px 7px}
+ .metricHead{font-size:10px}
+ .metricPeriod{font-size:9px}
+ .actions.summaryActions .action{font-size:13px}
+}
+@media(min-width:600px){
+ .dashboardCard{padding:22px 24px 17px}
+ .dashboardMetrics{gap:12px}
+ .dashboardMetric{padding:15px}
+ .dashboardCard .chartLegendItem{padding:9px}
+ .dashboardCard .chartLegendItem strong,.dashboardCard .chartLegendItem span.value{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.dashboardMetric{transition:none}}
+
 </style>
 </head>
 <body><div id="bootStatus" role="status">Oturum kontrol ediliyor…</div>
@@ -198,28 +253,43 @@ body[data-screen="debt"] #homeSummary{background:linear-gradient(135deg,#36291f,
  <dialog id="monthDialog"><h2>Ay ve yıl seç</h2><div class="field"><input class="month" id="monthPick" type="month" aria-label="Ay seç" required></div><div class="formbuttons"><button class="save" id="monthDone">Tamam</button></div></dialog>
  <section class="authbox hidden" id="authBox"><h2>Hesabına giriş yap</h2><p>Bu uygulama kişisel kullanım içindir. Yeni üyelik oluşturma kapalıdır.</p><form id="loginForm"><label class="muted" for="email">E-posta</label><input id="email" type="email" autocomplete="username" required placeholder="E-posta adresin"><label class="muted" for="password">Şifre</label><input id="password" type="password" autocomplete="current-password" required placeholder="Şifren"><button type="submit">Giriş yap</button></form><div class="authstatus" id="authStatus"></div></section>
  <div id="appContent" class="hidden">
- <section class="balance" id="homeSummary"><div class="summaryMain"><div class="eyebrow" id="totalLabel">Toplam gelir</div><div class="amount positive" id="totalAmount">₺0,00</div></div><div id="currentBalanceBox" class="currentBalanceBox"><div>Güncel bakiye</div><strong id="currentBalance" aria-live="polite">—</strong></div></section>
- <div class="actions"><button class="action" id="addIncome"><span data-icon="plus"></span> Gelir ekle</button><button class="action out" id="addExpense"><span data-icon="minus"></span> Gider ekle</button><button class="action out hidden" id="addDebt"><span data-icon="plus"></span> Borç ekle</button></div>
- <button type="button" id="reminderBanner" class="hidden"><span data-icon="bell"></span><span class="reminderCopy"><strong id="reminderTitle"></strong><small id="reminderText"></small></span><span data-icon="right"></span></button>
- <section id="history"><div class="sectionhead"><h2 id="historyTitle">İşlemler</h2><span class="muted" id="count">0 kayıt</span></div><div class="searchWrap"><span data-icon="search"></span><input id="searchInput" type="search" autocomplete="off" aria-label="İşlemlerde ara" placeholder="İşlem veya kategori ara"><button type="button" class="searchClear hidden" id="searchClear" aria-label="Aramayı temizle" data-icon="x"></button></div><div id="searchInfo" class="searchInfo hidden"></div><div class="list" id="transactions"></div></section>
-
-</div>
-</div>
-<nav class="bottom nav hidden" id="bottomBar" aria-label="Ana menü"><button data-filter="income" class="active" aria-current="page"><span data-icon="income"></span><span>Gelirler</span></button><button data-filter="expense"><span data-icon="expense"></span><span>Giderler</span></button><button data-filter="debt"><span data-icon="wallet"></span><span>Borçlar</span></button></nav>
-<dialog class="drawer" id="menuDialog">
- <h2>Menü</h2>
- <section class="drawerChart" aria-label="Aylık finans grafiği">
-  <div class="chartHeading"><strong id="chartMonth"></strong><span id="chartDate"></span></div>
+ <section id="dashboard" aria-label="Genel bakış">
+ <section class="dashboardCard" aria-label="Aylık finans grafiği">
+  <div class="dashboardBalanceLabel">Güncel bakiye</div><strong id="dashboardBalance" class="dashboardBalance" aria-live="polite">—</strong>
+  <div class="chartHeading"><strong id="chartMonth">Günlük hareketler</strong><span id="chartDate"></span></div>
   <div id="chartEmpty" class="chartEmpty">Grafik yükleniyor…</div>
   <svg id="financeChart" class="chartPlot hidden" viewBox="0 0 286 160" role="group" tabindex="0" aria-label="Günlük finans grafiği. Gün seçmek için grafiğe dokun veya sol ve sağ ok tuşlarını kullan."></svg>
   <div class="chartLegend" id="chartLegend">
    <div class="chartLegendItem chartIncome"><span class="chartSwatch"></span><div><strong>Gelir</strong><span class="value" id="chartIncomeValue">—</span></div></div>
    <div class="chartLegendItem chartExpense"><span class="chartSwatch"></span><div><strong>Gider</strong><span class="value" id="chartExpenseValue">—</span></div></div>
-   <div class="chartLegendItem chartBalance"><span class="chartSwatch"></span><div><strong>Anlık bakiye</strong><span class="value" id="chartBalanceValue">—</span></div></div>
+   <div class="chartLegendItem chartBalance"><span class="chartSwatch"></span><div><strong>Bakiye</strong><span class="value" id="chartBalanceValue">—</span></div></div>
    <div class="chartLegendItem chartDebt"><span class="chartSwatch"></span><div><strong>Kalan borç</strong><span class="value" id="chartDebtValue">—</span></div></div>
   </div>
   <p class="chartStatus hidden" id="chartStatus" role="status"></p>
  </section>
+ <div class="dashboardMetrics">
+  <button class="dashboardMetric income" type="button" data-target="income" aria-label="Gelir detaylarına git">
+   <span class="metricHead">Gelirler <span data-icon="income"></span></span><strong id="dashboardIncome" class="metricAmount">—</strong><span class="metricPeriod">Seçili ay</span>
+  </button>
+  <button class="dashboardMetric expense" type="button" data-target="expense" aria-label="Gider detaylarına git">
+   <span class="metricHead">Giderler <span data-icon="expense"></span></span><strong id="dashboardExpense" class="metricAmount">—</strong><span class="metricPeriod">Seçili ay</span>
+  </button>
+  <button class="dashboardMetric debt" type="button" data-target="debt" aria-label="Borç detaylarına git">
+   <span class="metricHead">Borçlar <span data-icon="wallet"></span></span><strong id="dashboardDebt" class="metricAmount">—</strong><span class="metricPeriod">Toplam kalan</span>
+  </button>
+ </div>
+ </section>
+ <section class="balance hidden" id="homeSummary"><div class="summaryMain"><div class="eyebrow" id="totalLabel">Toplam gelir</div><div class="amount positive" id="totalAmount">₺0,00</div></div><div id="currentBalanceBox" class="currentBalanceBox"><div>Güncel bakiye</div><strong id="currentBalance" aria-live="polite">—</strong></div></section>
+ <div class="actions summaryActions" id="actions"><button class="action" id="addIncome"><span data-icon="plus"></span> Gelir ekle</button><button class="action out" id="addExpense"><span data-icon="minus"></span> Gider ekle</button><button class="action out hidden" id="addDebt"><span data-icon="plus"></span> Borç ekle</button></div>
+ <button type="button" id="reminderBanner" class="hidden"><span data-icon="bell"></span><span class="reminderCopy"><strong id="reminderTitle"></strong><small id="reminderText"></small></span><span data-icon="right"></span></button>
+ <section id="history" class="hidden"><div class="sectionhead"><h2 id="historyTitle">İşlemler</h2><span class="muted" id="count">0 kayıt</span></div><div class="searchWrap"><span data-icon="search"></span><input id="searchInput" type="search" autocomplete="off" aria-label="İşlemlerde ara" placeholder="İşlem veya kategori ara"><button type="button" class="searchClear hidden" id="searchClear" aria-label="Aramayı temizle" data-icon="x"></button></div><div id="searchInfo" class="searchInfo hidden"></div><div class="list" id="transactions"></div></section>
+
+</div>
+</div>
+<nav class="bottom nav hidden" id="bottomBar" aria-label="Ana menü"><button data-filter="summary" class="active" aria-current="page"><span data-icon="dashboard"></span><span>Özet</span></button><button data-filter="income"><span data-icon="income"></span><span>Gelirler</span></button><button data-filter="expense"><span data-icon="expense"></span><span>Giderler</span></button><button data-filter="debt"><span data-icon="wallet"></span><span>Borçlar</span></button></nav>
+<dialog class="drawer" id="menuDialog">
+ <h2>Menü</h2>
+
  <section class="drawerActions" aria-label="Ayarlar">
   <button class="smallbtn" id="pinChange"><span data-icon="lock"></span> PIN değiştir</button>
   <button class="smallbtn" id="bioSettings"><span data-icon="fingerprint"></span> Cihaz doğrulamayı etkinleştir</button>
@@ -252,7 +322,7 @@ const SUPABASE_URL='https://iglrytrfnosksrqmswoi.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_JExNuDNd_6HO6S1q7YyfZQ_bFuZ8iQG';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const categories={income:['Maaş','Serbest iş','Ek gelir','Yatırım geliri','Diğer'],expense:['Market','Fatura','Kira','Ulaşım','Yeme-içme','Sağlık','Alışveriş','Eğlence','Eğitim','Diğer']};
-let records=[];let recordsReady=false;let filter='income';let currentUser=null;
+let records=[];let recordsReady=false;let filter='summary';let currentUser=null;
 let debts=[],debtsReady=false,debtId=null,debtBusy=false,debtError='',activeDebt=null;
 const $=id=>document.getElementById(id);
 const money=n=>amountsHidden?'•••• ₺':new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n);
@@ -260,7 +330,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const monthNow=()=>today().slice(0,7);
 // Local icons: no extra CDN or runtime asset downloads.
 const iconPaths={
- menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4"/>',logout:'<path d="M10 3H4v18h6m4-14 5 5-5 5m5-5H9"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4"/>',logout:'<path d="M10 3H4v18h6m4-14 5 5-5 5m5-5H9"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',
  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
  eyeoff:'<path d="m3 3 18 18M10 5.2A11.3 11.3 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6 6.7A17 17 0 0 0 2 12s3.6 7 10 7a10.4 10.4 0 0 0 4-.8"/><path d="M10 10a3 3 0 0 0 4 4"/>',
  income:'<path d="M18 6 6 18M6 8v10h10"/>',expense:'<path d="M6 18 18 6M8 6h10v10"/>',wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6"/><path d="M15 12h.01"/>',
@@ -469,22 +539,22 @@ function lock(mode){if(!currentUser)return;pinEpoch++;graceUntil=0;hideFinance()
 let pinTarget='pinInput';function updateDots(){$('pinDots').textContent='●'.repeat($(pinTarget).value.length)+'○'.repeat(4-$(pinTarget).value.length)}
 function tickPin(){if(!currentUser||$('pinGate').classList.contains('hidden'))return;const p=readPin();const left=Math.max(0,Math.ceil(((p?.until||0)-Date.now())/1000));$('pinSubmit').disabled=pinBusy||(pinMode==='unlock'&&left>0);$('pinInput').disabled=pinBusy||(pinMode==='unlock'&&left>0);document.querySelectorAll('#keypad button').forEach(b=>b.disabled=pinBusy||(pinMode==='unlock'&&left>0));$('bioUnlock').disabled=pinBusy||bioBusy||left>0;updateDots();if(pinMode==='unlock'&&left>0)$('pinMsg').textContent='5 hatalı giriş. '+left+' saniye bekle.';else if(pinMode==='unlock'&&p?.until){p.until=0;p.fail=0;writePin(p);$('pinMsg').textContent='Tekrar deneyebilirsin.'}}
 setInterval(tickPin,250);
-function unlock(){graceUntil=0; $('pinGate').classList.add('hidden');for(const id of ['appContent','bottomBar','menuBtn','privacyBtn'])$(id).classList.remove('hidden');updateBioUi();updateReminderSettings();loadCloud();loadDebts() }
+function unlock(){graceUntil=0; $('pinGate').classList.add('hidden');for(const id of ['appContent','bottomBar','menuBtn','privacyBtn'])$(id).classList.remove('hidden');updateBioUi();updateReminderSettings();render();loadCloud();loadDebts() }
 $('pinForm').onsubmit=async e=>{e.preventDefault();if(pinBusy||!currentUser)return;const epoch=pinEpoch;const pin=$('pinInput').value;let p=readPin();if(!/^\d{4}$/.test(pin))return;if(pinMode==='unlock'&&p?.until>Date.now())return;pinBusy=true;tickPin();try{if(pinMode==='setup'){if(pin!==$('pinAgain').value||!/^\d{4}$/.test($('pinAgain').value)){$('pinMsg').textContent='PIN kodları eşleşmiyor.';return}const salt=crypto.randomUUID();const hash=await digest(pin,salt);if(epoch!==pinEpoch)return;writePin({salt,hash,fail:0,until:0});removePref('device-auth');unlock()}else{const hash=await digest(pin,p.salt);if(epoch!==pinEpoch)return;if(hash===p.hash){p.fail=0;p.until=0;writePin(p);unlock()}else{p.fail=(p.fail||0)+1;if(p.fail>=5)p.until=Date.now()+90000;writePin(p);$('pinMsg').textContent='Hatalı PIN.';$('pinInput').value=''}}}catch(e){$('pinMsg').textContent='PIN işlemi başarısız.'}finally{pinBusy=false;tickPin()}};
 for(const digit of ['1','2','3','4','5','6','7','8','9','⌫','0','']){const b=document.createElement('button');b.type='button';b.textContent=digit;if(!digit){b.style.visibility='hidden'}const press=()=>{if(pinBusy||b.disabled||!digit)return;const el=$(pinTarget);if(digit==='⌫')el.value=el.value.slice(0,-1);else if(el.value.length<4)el.value+=digit;updateDots();try{navigator.vibrate?.(10)}catch(_){}if(el.value.length===4){if(pinMode==='unlock')$('pinForm').requestSubmit();else if(pinTarget==='pinInput'){pinTarget='pinAgain';$('pinTitle').textContent='PIN kodunu tekrar gir';updateDots()}}};b.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;e.preventDefault();press()});b.addEventListener('click',e=>{if(e.detail===0)press()});$('keypad').appendChild(b)};for(const id of ['pinInput','pinAgain'])$(id).onclick=()=>{if(pinMode==='setup'||id==='pinInput'){pinTarget=id;updateDots()}};
 $('pinInput').addEventListener('input',()=>{const el=$('pinInput');el.value=el.value.replace(/[^0-9]/g,'').slice(0,4);if(pinMode==='unlock'&&el.value.length===4&&!pinBusy&&!el.disabled)$('pinForm').requestSubmit()});
 $('pinForgot').onclick=()=>lock('reset');$('pinChange').onclick=()=>lock('reset');$('pinBack').onclick=()=>lock();
 $('pinReset').onsubmit=async e=>{e.preventDefault();if(pinBusy)return;pinBusy=true;const epoch=pinEpoch;const uid=currentUser.id;try{const {data,error}=await db.auth.signInWithPassword({email:currentUser.email,password:$('resetPassword').value});$('resetPassword').value='';if(epoch!==pinEpoch)return;if(error||data.user?.id!==uid){$('pinMsg').textContent='Hesap doğrulanamadı.';return}lock('setup')}catch(e){$('pinMsg').textContent='Bağlantı hatası.'}finally{pinBusy=false;tickPin()}};
-function showApp(user){$('bootStatus').classList.add('hidden');if(user&&currentUser?.id===user.id)return;currentUser=user;setPrivacy(user?getPref('privacy',false):false,false);resetSearch();recordsReady=false;records=[];debts=[];debtsReady=false;debtError='';$('reminderBanner').classList.add('hidden');$('currentBalance').textContent='—';hideFinance();$('authBox').classList.toggle('hidden',!!user);graceUntil=0;if(user){$('password').value='';lock()}else{$('pinGate').classList.add('hidden');records=[];debts=[];pinEpoch++}}
+function showApp(user){$('bootStatus').classList.add('hidden');if(user&&currentUser?.id===user.id)return;currentUser=user;filter='summary';updateNavState();$('monthPick').value=monthNow();chartSelection=null;setPrivacy(user?getPref('privacy',false):false,false);resetSearch();recordsReady=false;records=[];debts=[];debtsReady=false;debtError='';$('reminderBanner').classList.add('hidden');$('currentBalance').textContent='—';hideFinance();$('authBox').classList.toggle('hidden',!!user);graceUntil=0;if(user){$('password').value='';lock()}else{$('pinGate').classList.add('hidden');records=[];debts=[];pinEpoch++}}
 let graceUntil=0;
 function suspendPin(){if(!currentUser)return;if(!$('pinGate').classList.contains('hidden')){lock();return}if($('pinGate').classList.contains('hidden')&&!graceUntil)graceUntil=Date.now()+60000;hideFinance()}
 function resumePin(){if(!currentUser)return;const until=graceUntil;if(readPin()&&until>Date.now()&&!(readPin().until>Date.now()))unlock();else{graceUntil=0;lock()}}
 document.addEventListener('visibilitychange',()=>{if(!currentUser)return;if(document.hidden){if(!(bioBusy&&!$('pinGate').classList.contains('hidden')))suspendPin()}else if($('pinGate').classList.contains('hidden'))resumePin()});window.addEventListener('pagehide',()=>{graceUntil=0;if(currentUser)lock()});window.addEventListener('pageshow',e=>{if(e.persisted&&currentUser&&$('pinGate').classList.contains('hidden'))resumePin()});
 async function loadCloud(){
- recordsReady=false;$('currentBalance').textContent='—';renderMenuSummary();
+ recordsReady=false;$('currentBalance').textContent='—';updateDashboard();
  $('transactions').innerHTML='<div class="empty">Veriler yükleniyor…</div>';
  const uid=currentUser?.id;const data=[];let error=null;for(let offset=0;;offset+=500){const result=await db.from('islemler').select('*').order('date',{ascending:false}).order('created',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499);if(currentUser?.id!==uid)return;if(result.error){error=result.error;break}data.push(...(result.data||[]));if((result.data||[]).length<500)break;}
- if(error){$('transactions').innerHTML='<div class="empty">Veriler yüklenemedi: '+escapeHtml(error.message)+'</div>';renderMenuSummary();return}
+ if(error){$('transactions').innerHTML='<div class="empty">Veriler yüklenemedi: '+escapeHtml(error.message)+'</div>';updateDashboard();return}
  records=(data||[]).map(r=>({id:r.id,type:r.type,amount:Number(r.amount),category:r.category,date:r.date,method:r.method||'Nakit',note:r.note||'',created:Number(r.created||0),debt_payment_debt_id:r.debt_payment_debt_id||null}));recordsReady=true;render();
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -589,14 +659,14 @@ function fitMoney(el){
 let moneyFrame=0;
 function scheduleMoneyFit(){
  cancelAnimationFrame(moneyFrame);
- moneyFrame=requestAnimationFrame(()=>document.querySelectorAll('#totalAmount,#currentBalance,#detailAmount,.txn .right b,.txn .runningBalance,.debtrow .right b,.chartLegendItem .value').forEach(fitMoney));
+ moneyFrame=requestAnimationFrame(()=>document.querySelectorAll('#totalAmount,#currentBalance,#detailAmount,#dashboardBalance,.metricAmount,.txn .right b,.txn .runningBalance,.debtrow .right b,.chartLegendItem .value').forEach(fitMoney));
 }
 window.addEventListener('resize',scheduleMoneyFit);
 // Monthly daily lines, with integer kuruş arithmetic identical to transaction balances.
 const chartKeys=['income','expense','balance','debt'];
 const chartColors={income:'#39d39b',expense:'#ff737d',balance:'#f1f5fc',debt:'#ffad59'};
 const chartBounds={left:47,right:278,top:8,bottom:136};
-let chartSelection=null,chartModel=null;
+let chartSelection=null,chartModel=null,chartMonthShown=null;
 const validDay=date=>typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+'T00:00:00Z'));
 function moneyCents(n){const c=Math.round(Number(n)*100);return Number.isFinite(c)?c:0}
 function monthDates(month,now){
@@ -696,7 +766,7 @@ function drawFinanceChart(){
 }
 function renderFinanceChart(){
  const month=selected(),svg=$('financeChart'),empty=$('chartEmpty'),notice=$('chartStatus');
- $('chartMonth').textContent=new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+ if(chartMonthShown!==month){chartSelection=null;chartMonthShown=month}
  chartModel=null;svg.innerHTML='';svg.classList.add('hidden');empty.classList.remove('hidden');notice.classList.add('hidden');setChartValues();
  svg.setAttribute('aria-label','Günlük finans grafiği');
  if(amountsHidden){empty.textContent='Tutarlar gizli.';return}
@@ -709,7 +779,18 @@ function renderFinanceChart(){
  else message.push(chartModel.partialDebt?'Eksik borç geçmişi olan günlerde turuncu çizgi gösterilmez.':'Borç: kayıtlı borç geçmişi.');
  notice.textContent=message.join(' ');notice.classList.remove('hidden');drawFinanceChart();
 }
-function renderMenuSummary(){if($('menuDialog').open)renderFinanceChart()}
+function renderDashboard(){
+ if(filter!=='summary')return;
+ const month=selected(),rows=records.filter(r=>r.date?.startsWith(month));
+ $('monthHeading').disabled=false;$('monthLabel').textContent=new Date(month+'-01T12:00:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+ const running=balancesAfter(records),income=rows.filter(r=>r.type==='income').reduce((a,r)=>a+moneyCents(r.amount),0),expense=rows.filter(r=>r.type==='expense').reduce((a,r)=>a+moneyCents(r.amount),0);
+ $('dashboardBalance').textContent=recordsReady?money(running.cents/100):'—';
+ $('dashboardIncome').textContent=recordsReady?money(income/100):'—';
+ $('dashboardExpense').textContent=recordsReady?money(expense/100):'—';
+ $('dashboardDebt').textContent=debtsReady&&!debtError?money(debts.reduce((a,d)=>a+moneyCents(d.amount),0)/100):'—';
+ renderFinanceChart();scheduleMoneyFit();
+}
+function updateDashboard(){if(filter==='summary')renderDashboard()}
 $('financeChart').addEventListener('click',e=>{
  if(!chartModel?.days.length||amountsHidden)return;
  const svg=$('financeChart');let x;
@@ -725,7 +806,10 @@ $('financeChart').addEventListener('keydown',e=>{
 });
 
 function render(){
- closeSwipe();document.body.dataset.screen=filter;renderMenuSummary();updateMonthControls();
+ closeSwipe();document.body.dataset.screen=filter;updateMonthControls();
+ const summary=filter==='summary';
+ $('dashboard').classList.toggle('hidden',!summary);$('homeSummary').classList.toggle('hidden',summary);$('history').classList.toggle('hidden',summary);$('actions').classList.toggle('summaryActions',summary);
+ if(summary){$('addIncome').classList.remove('hidden');$('addExpense').classList.remove('hidden');$('addDebt').classList.add('hidden');renderDashboard();return}
  if(filter==='debt'){renderDebts();return} $('monthHeading').disabled=false;$('addDebt').classList.add('hidden');const month=selected(), rows=records.filter(r=>r.date?.startsWith(month));
  const isIncome=filter==='income';
  $('currentBalanceBox').classList.toggle('hidden',!isIncome);
@@ -762,12 +846,14 @@ $('entryForm').onsubmit=async e=>{e.preventDefault();if(entryBusy)return;const a
  const {error}=await db.rpc('kf_edit_debt_payment',{p_entry_id:String(id),p_amount:amount,p_date:payload.date,p_method:payload.method,p_note:payload.note});if(error)throw error;
  }else{const query=id?db.from('islemler').update(payload).eq('id',id):db.from('islemler').insert(payload);const {error}=await query.select().single();if(error)throw error;}$('entryDialog').close();await loadCloud();showToast('İşlem kaydedildi');if(editingDebtPayment)await loadDebts()}catch(err){alert('İşlem kaydedilemedi: '+err.message)}finally{entryBusy=false}};
 $('deleteEntry').onclick=async()=>{if(entryBusy||!editingId||!confirm(editingDebtPayment?'Bu ödeme kaydı silinecek; ilgili borç hâlâ mevcutsa ödeme tutarı kalan borca iade edilecek. Devam edilsin mi?':'Bu işlem kalıcı olarak silinsin mi?'))return;const id=editingId;entryBusy=true;try{const {error}=editingDebtPayment?await db.rpc('kf_delete_debt_payment',{p_entry_id:String(id)}):await db.from('islemler').delete().eq('id',id);if(error)throw error;$('entryDialog').close();await loadCloud();showToast('İşlem silindi');if(editingDebtPayment)await loadDebts()}catch(err){alert('Silinemedi: '+err.message)}finally{entryBusy=false}};
-$('menuBtn').onclick=()=>{$('menuDialog').showModal();chartSelection=null;renderMenuSummary();if(!debtsReady)loadDebts()};
+$('menuBtn').onclick=()=>$('menuDialog').showModal();
 $('monthPick').value=monthNow();$('monthPick').onchange=()=>{resetSearch();render()};
 $('monthHeading').onclick=()=>{if(filter!=='debt'&&Date.now()>=monthSuppressUntil&&!$('monthDialog').open)$('monthDialog').showModal()};$('monthDone').onclick=()=>{$('monthDialog').close();resetSearch();render();animatePage()};
 $('menuDialog').addEventListener('click',e=>{if(e.target!==$('menuDialog'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()});render();
-function switchTab(type){filter=type;resetSearch();document.querySelectorAll('[data-filter]').forEach(x=>{const active=x.dataset.filter===type;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});render();animatePage();if(filter==='debt')loadDebts()}
+function updateNavState(){document.querySelectorAll('[data-filter]').forEach(x=>{const active=x.dataset.filter===filter;x.classList.toggle('active',active);if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
+function switchTab(type){if(!['summary','income','expense','debt'].includes(type))return;filter=type;resetSearch();if(type==='summary')chartSelection=null;updateNavState();render();animatePage();if(filter==='debt'||filter==='summary')loadDebts()}
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>switchTab(b.dataset.filter));
+document.querySelectorAll('.dashboardMetric[data-target]').forEach(b=>b.onclick=()=>switchTab(b.dataset.target));
 $('exportBtn').onclick=async()=>{await loadDebts();if(debtError){alert('Borç yedeği alınamadı.');return}const blob=new Blob([JSON.stringify({app:'Kişisel Finans',version:5,exportedAt:new Date().toISOString(),records,debts,customCategories:customCategories()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kisisel-finans-yedek-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)};
 $('importBtn').onclick=()=>$('fileInput').click();
 $('fileInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text()),incoming=Array.isArray(data)?data:data.records;if(!Array.isArray(incoming))throw Error();if(!confirm('Yedekteki '+incoming.length+' kayıt hesabına eklensin mi?'))return;
@@ -850,7 +936,7 @@ $('calendarReminder').onclick=()=>{const data=activeDebt&&debtCalendar(activeDeb
  showToast('Takvim dosyası hazır. Takvimine ekleyebilirsin.')
 };
 
-async function loadDebts(){const uid=currentUser?.id;if(!uid)return;const {data,error}=await db.from('borclar').select('*').order('created_at',{ascending:false});if(currentUser?.id!==uid)return;debtError=error?.message||'';debtsReady=!error;debts=data||[];if(filter==='debt')renderDebts();renderDueReminder();renderMenuSummary()}
+async function loadDebts(){const uid=currentUser?.id;if(!uid)return;const {data,error}=await db.from('borclar').select('*').order('created_at',{ascending:false});if(currentUser?.id!==uid)return;debtError=error?.message||'';debtsReady=!error;debts=data||[];if(filter==='debt')renderDebts();renderDueReminder();updateDashboard()}
 function renderDebts(){
  $('currentBalanceBox').classList.add('hidden');$('monthLabel').textContent='Borçlar';$('monthHeading').disabled=true;updateMonthControls();
  $('totalLabel').textContent='Toplam kalan borç';$('totalAmount').textContent=debtError?'—':money(debts.reduce((a,b)=>a+Math.round(Number(b.amount)*100),0)/100);
