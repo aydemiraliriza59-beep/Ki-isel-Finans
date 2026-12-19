@@ -265,6 +265,30 @@ body[data-screen="debt"] #homeSummary{background:linear-gradient(135deg,#36291f,
 #backupDialog input:not([type=file]){width:100%;min-width:0;margin:5px 0}
 #backupDialog label{display:block;font-size:12px;margin-top:8px;overflow-wrap:anywhere}
 
+
+/* V21: compact, accessible backup status card above the drawer settings. */
+.drawer #backupStatusCard{display:block;flex:none;width:100%;margin:0 0 20px;padding:14px 13px;background:linear-gradient(150deg,#18283e,#131f30 80%);border:1px solid #30445d;border-radius:17px;color:var(--text);text-align:left;min-width:0;box-shadow:none}
+#backupStatusCard:active{background:#1d3048}
+#backupStatusCard:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.bkPanelHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;font-size:15px;font-weight:750}
+.bkPanelHeading .si{width:15px;height:15px;color:var(--muted)}
+.bkPanelRow{display:grid;grid-template-columns:34px minmax(0,1fr) 22px;gap:9px;align-items:center;padding:11px 0;min-width:0}
+.bkPanelRow+.bkPanelRow{border-top:1px solid #304056}
+.bkPanelIcon{display:grid;place-items:center;align-self:start;width:34px;height:34px;border-radius:11px;background:#203750;color:#8db7ff}
+.bkPanelIcon .si{width:19px;height:19px;stroke-width:1.8}
+.bkPanelCopy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.bkPanelName{font-size:13px;font-weight:700;line-height:1.25}
+.bkPanelState{font-size:11px;font-weight:650;line-height:1.3;overflow-wrap:anywhere;color:var(--muted)}
+.bkPanelDate{font-size:11px;line-height:1.4;overflow-wrap:anywhere;color:var(--muted);font-variant-numeric:tabular-nums}
+.bkPanelMark{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#293c52;color:var(--muted);font-size:14px;font-weight:750;line-height:1}
+.bkPanelRow[data-state="ok"] .bkPanelState{color:var(--green)}
+.bkPanelRow[data-state="ok"] .bkPanelMark{background:#143e37;color:var(--green)}
+.bkPanelRow[data-state="warn"] .bkPanelState{color:var(--orange)}
+.bkPanelRow[data-state="warn"] .bkPanelMark{background:#483421;color:var(--orange)}
+.bkPanelRow[data-state="bad"] .bkPanelState{color:var(--red)}
+.bkPanelRow[data-state="bad"] .bkPanelMark{background:#452a37;color:var(--red)}
+@media(max-width:370px){.drawer #backupStatusCard{padding:12px 10px}.bkPanelRow{grid-template-columns:30px minmax(0,1fr) 20px;gap:7px}.bkPanelIcon{width:30px;height:30px}.bkPanelMark{width:20px;height:20px}}
+
 </style>
 </head>
 <body><div id="bootStatus" role="status">Oturum kontrol ediliyor…</div>
@@ -309,6 +333,19 @@ body[data-screen="debt"] #homeSummary{background:linear-gradient(135deg,#36291f,
 <nav class="bottom nav hidden" id="bottomBar" aria-label="Ana menü"><button data-filter="summary" class="active" aria-current="page"><span data-icon="dashboard"></span><span>Özet</span></button><button data-filter="income"><span data-icon="income"></span><span>Gelirler</span></button><button data-filter="expense"><span data-icon="expense"></span><span>Giderler</span></button><button data-filter="debt"><span data-icon="wallet"></span><span>Borçlar</span></button></nav>
 <dialog class="drawer" id="menuDialog">
  <h2>Menü</h2>
+ <button type="button" id="backupStatusCard" aria-label="Yedekleme durumunu görüntüle ve yedekleme ayarlarını aç">
+  <span class="bkPanelHeading"><span>Veri güvenliği</span><span data-icon="right"></span></span>
+  <span class="bkPanelRow" id="bkPanelDriveRow" data-state="loading" aria-live="polite">
+   <span class="bkPanelIcon" data-icon="cloud"></span>
+   <span class="bkPanelCopy"><span class="bkPanelName">Google Drive</span><span class="bkPanelState" id="bkPanelDriveState">Kontrol ediliyor</span><span class="bkPanelDate" id="bkPanelDriveDate">Son yedek aranıyor…</span></span>
+   <span class="bkPanelMark" id="bkPanelDriveMark" aria-hidden="true">…</span>
+  </span>
+  <span class="bkPanelRow" id="bkPanelLocalRow" data-state="loading" aria-live="polite">
+   <span class="bkPanelIcon" data-icon="smartphone"></span>
+   <span class="bkPanelCopy"><span class="bkPanelName">Cihaz yedeği</span><span class="bkPanelState" id="bkPanelLocalState">Kontrol ediliyor</span><span class="bkPanelDate" id="bkPanelLocalDate">Son yedek aranıyor…</span></span>
+   <span class="bkPanelMark" id="bkPanelLocalMark" aria-hidden="true">…</span>
+  </span>
+ </button>
 
  <section class="drawerActions" aria-label="Ayarlar">
   <button class="smallbtn" id="pinChange"><span data-icon="lock"></span> PIN değiştir</button>
@@ -372,6 +409,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const monthNow=()=>today().slice(0,7);
 // Local icons: no extra CDN or runtime asset downloads.
 const iconPaths={
+ cloud:'<path d="M6 19h12a4.5 4.5 0 0 0 .54-8.97A6.5 6.5 0 0 0 6 8.7 5.15 5.15 0 0 0 6 19Z"/>',smartphone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4"/>',logout:'<path d="M10 3H4v18h6m4-14 5 5-5 5m5-5H9"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',
  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
  eyeoff:'<path d="m3 3 18 18M10 5.2A11.3 11.3 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6 6.7A17 17 0 0 0 2 12s3.6 7 10 7a10.4 10.4 0 0 0 4-.8"/><path d="M10 10a3 3 0 0 0 4 4"/>',
@@ -928,7 +966,7 @@ $('entryForm').onsubmit=async e=>{e.preventDefault();if(entryBusy)return;const a
  const {error}=await db.rpc('kf_edit_debt_payment',{p_entry_id:String(id),p_amount:amount,p_date:payload.date,p_method:payload.method,p_note:payload.note});if(error)throw error;
  }else{const query=id?db.from('islemler').update(payload).eq('id',id):db.from('islemler').insert(payload);const {error}=await query.select().single();if(error)throw error;}$('entryDialog').close();await loadCloud();showToast('İşlem kaydedildi');if(editingDebtPayment)await loadDebts()}catch(err){alert('İşlem kaydedilemedi: '+err.message)}finally{entryBusy=false}};
 $('deleteEntry').onclick=async()=>{if(entryBusy||!editingId||!confirm(editingDebtPayment?'Bu ödeme kaydı silinecek; ilgili borç hâlâ mevcutsa ödeme tutarı kalan borca iade edilecek. Devam edilsin mi?':'Bu işlem kalıcı olarak silinsin mi?'))return;const id=editingId;entryBusy=true;try{const {error}=editingDebtPayment?await db.rpc('kf_delete_debt_payment',{p_entry_id:String(id)}):await db.from('islemler').delete().eq('id',id);if(error)throw error;$('entryDialog').close();await loadCloud();showToast('İşlem silindi');if(editingDebtPayment)await loadDebts()}catch(err){alert('Silinemedi: '+err.message)}finally{entryBusy=false}};
-$('menuBtn').onclick=()=>$('menuDialog').showModal();
+$('menuBtn').onclick=()=>{$('menuDialog').showModal();void bkPanelRefresh()};
 $('monthPick').value=monthNow();$('monthPick').onchange=()=>{resetSearch();render()};
 $('monthHeading').onclick=()=>{if(filter!=='debt'&&Date.now()>=monthSuppressUntil&&!$('monthDialog').open)$('monthDialog').showModal()};$('monthDone').onclick=()=>{$('monthDialog').close();resetSearch();render();animatePage()};
 $('menuDialog').addEventListener('click',e=>{if(e.target!==$('menuDialog'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()});render();
@@ -1084,7 +1122,7 @@ async function bkKey(uid){
 async function bkList(uid){return (await bkStore('snapshots','readonly',s=>s.index('uid').getAll(uid))).sort((a,b)=>b.time-a.time)}
 function bkValidate(s,uid){if(!s||s.format!=='kf-snapshot-v1'||s.owner!==uid||!Array.isArray(s.records)||!Array.isArray(s.debts)||typeof s.version!=='string'||!Number.isFinite(Date.parse(s.createdAt)))throw Error('Yedek geçersiz veya bu hesaba ait değil.');return s}
 async function bkFetch(uid){const s=bkValidate(await bkRpc('kf_export_snapshot'),uid);if(!bkAllowed(uid))throw Error('Oturum kilitlendi.');s.customCategories=customCategories();return s}
-async function bkSave(uid,snapshot,force=false){
+async function bkSaveCore(uid,snapshot,force=false){
  if(!bkAllowed(uid))throw Error('Oturum kilitlendi.');
  const s=bkValidate(snapshot||await bkFetch(uid),uid),list=await bkList(uid),now=Date.now();
  const raw=new TextEncoder().encode(s.version+'|'+JSON.stringify(s.customCategories||{}));const signature=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -1136,6 +1174,91 @@ $('driveDecrypt').onclick=async()=>{const uid=currentUser?.id;if(bkBusy||!bkAllo
 $('backupRestoreCancel').onclick=()=>{bkPending=null;$('backupPreview').classList.add('hidden')};
 $('backupRestoreConfirm').onclick=async()=>{const uid=currentUser?.id,s=bkPending?.snapshot;if(bkBusy||!s||!bkAllowed(uid))return;if(prompt('Mevcut gelir, gider ve borç kayıtların bu tarihteki yedekle değişecek. Önceki durum ayrıca yedeklenecek. Onaylamak için GERİ YÜKLE yaz.')!=='GERİ YÜKLE')return;bkBusy=true;try{const before=await bkFetch(uid);await bkRun(()=>bkSave(uid,before,true));if(!bkAllowed(uid)||!$('backupDialog').open)return;await bkRpc('kf_restore_snapshot',{p_snapshot:s,p_expected_version:before.version});if(!bkAllowed(uid))return;if(s.customCategories)putPref('categories',safeCategories(s.customCategories));bkPending=null;$('backupPreview').classList.add('hidden');await Promise.all([loadCloud(),loadDebts()]);bkMessage('Yedek geri yüklendi. Önceki kayıtlar cihaz yedeklerinde duruyor.');await bkRefreshLocal(uid);queueLocalBackup()}catch(e){if(bkAllowed(uid))bkMessage('Geri yükleme başarısız: '+(e.message||'Tekrar dene.'))}finally{bkBusy=false}};
 setInterval(()=>{if(bkAllowed(currentUser?.id))queueLocalBackup()},5*60000);
+
+// V21 — read-only backup overview. No token, password or financial data
+// is queried here, just the authenticated status and local snapshot metadata.
+const BK_STATUS_AGE=36*3600000;
+const bkPanelAttempts=new Map();
+let bkPanelGeneration=0,bkPanelLocalSeq=0,bkPanelDriveSeq=0;
+function bkPanelSet(kind,state,label,detail){
+ const row=$('bkPanel'+kind+'Row');
+ row.dataset.state=state;
+ $('bkPanel'+kind+'State').textContent=label;
+ $('bkPanel'+kind+'Date').textContent=detail;
+ $('bkPanel'+kind+'Mark').textContent=({ok:'✓',warn:'!',bad:'×',loading:'…'})[state]||'…';
+}
+function bkPanelFormatDate(time){
+ return 'Son yedek: '+bkDate(time)
+}
+function bkPanelClassifyDrive(s,now=Date.now()){
+ if(!s||typeof s.enabled!=='boolean')return ['warn','Doğrulanamadı','Sunucu durumu okunamadı.'];
+ if(!s.enabled)return ['bad','Kapalı','Drive yedeklemesi etkin değil.'];
+ if(s.lastUploadAt==null||s.lastUploadAt==='')return ['warn','Kurulum bekleniyor','Henüz doğrulanmış yedek yok.'];
+ const time=Date.parse(s.lastUploadAt);
+ if(!Number.isFinite(time)||time>now+5*60000)return ['warn','Doğrulanamadı','Yedek tarihi okunamadı.'];
+ return now-time>BK_STATUS_AGE?['warn','Yedek gecikti',bkPanelFormatDate(time)]:['ok','Yedeklendi',bkPanelFormatDate(time)];
+}
+function bkPanelClassifyLocal(rows,key,failed,now=Date.now()){
+ const latest=rows[0],time=latest?.time;
+ const valid=typeof time==='number'&&Number.isFinite(time)&&time<=now+5*60000;
+ const detail=valid?bkPanelFormatDate(time):'Henüz cihaz yedeği yok.';
+ if(latest&&!key)return ['bad','Anahtar bulunamadı',detail];
+ if(failed)return ['bad','Son deneme başarısız',detail];
+ if(!latest)return ['warn','İlk yedek bekleniyor',detail];
+ if(!valid)return ['warn','Doğrulanamadı','Yedek tarihi okunamadı.'];
+ if(now-time>BK_STATUS_AGE)return ['warn','Yedek eski',detail];
+ return ['ok','Yedeklendi',detail];
+}
+function bkPanelActive(uid,gen){
+ return bkAllowed(uid)&&$('menuDialog').open&&gen===bkPanelGeneration;
+}
+function bkPanelTimeout(p){
+ let timer;
+ const wait=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Durum kontrolü zaman aşımına uğradı.')),7000)});
+ return Promise.race([p,wait]).finally(()=>clearTimeout(timer));
+}
+async function bkPanelReadLocal(uid,gen){
+ const seq=++bkPanelLocalSeq;
+ try{
+  const [rows,key]=await bkPanelTimeout(Promise.all([bkList(uid),bkStore('keys','readonly',s=>s.get(uid))]));
+  if(bkPanelActive(uid,gen)&&seq===bkPanelLocalSeq)bkPanelSet('Local',...bkPanelClassifyLocal(rows,key?.key,bkPanelAttempts.get(uid)===false));
+ }catch(_){
+  if(bkPanelActive(uid,gen)&&seq===bkPanelLocalSeq)bkPanelSet('Local','warn','Doğrulanamadı','Cihaz yedekleri okunamadı.');
+ }
+}
+async function bkPanelReadDrive(uid,gen){
+ const seq=++bkPanelDriveSeq;
+ try{
+  const s=await bkPanelTimeout(bkRpc('kf_backup_status'));
+  if(bkPanelActive(uid,gen)&&seq===bkPanelDriveSeq)bkPanelSet('Drive',...bkPanelClassifyDrive(s));
+ }catch(_){
+  // An unavailable status endpoint does not mean a scheduled backup failed.
+  if(bkPanelActive(uid,gen)&&seq===bkPanelDriveSeq)bkPanelSet('Drive','warn','Doğrulanamadı','Sunucuya ulaşılamadı.');
+ }
+}
+async function bkPanelRefresh(reset=true){
+ const uid=currentUser?.id;
+ if(!bkAllowed(uid)||!$('menuDialog').open)return;
+ const gen=++bkPanelGeneration;
+ if(reset){
+  bkPanelSet('Drive','loading','Kontrol ediliyor','Son yedek aranıyor…');
+  bkPanelSet('Local','loading','Kontrol ediliyor','Son yedek aranıyor…');
+ }
+ await Promise.all([bkPanelReadLocal(uid,gen),bkPanelReadDrive(uid,gen)]);
+}
+function bkPanelAttempt(uid,ok){
+ if(!bkAllowed(uid))return;
+ bkPanelAttempts.set(uid,ok);
+ if($('menuDialog').open)void bkPanelReadLocal(uid,bkPanelGeneration);
+}
+// A local save failure is recorded separately from backup-menu message text.
+async function bkSave(uid,snapshot,force=false){
+ try{const row=await bkSaveCore(uid,snapshot,force);bkPanelAttempt(uid,true);return row}
+ catch(e){bkPanelAttempt(uid,false);throw e}
+}
+$('backupStatusCard').onclick=()=>{if(bkAllowed(currentUser?.id))return $('backupSettings').onclick()};
+$('menuDialog').addEventListener('close',()=>{bkPanelGeneration++});
+setInterval(()=>{if(bkAllowed(currentUser?.id)&&$('menuDialog').open)void bkPanelRefresh(false)},60000);
 
 </script>
 </body></html>
